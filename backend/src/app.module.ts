@@ -14,6 +14,8 @@ import { BillingModule } from './modules/billing/billing.module';
 import { DashboardController } from './modules/dashboard/dashboard.controller';
 import { DashboardService } from './modules/dashboard/dashboard.service';
 import { SchedulerModule } from './modules/scheduler/scheduler.module';
+import { MessagesModule } from './modules/messages/messages.module';
+import { AutoSchedulingModule } from './modules/auto-scheduling/auto-scheduling.module';
 
 @Module({
   imports: [
@@ -28,6 +30,8 @@ import { SchedulerModule } from './modules/scheduler/scheduler.module';
     QueueModule,
     BillingModule,
     SchedulerModule,
+    MessagesModule,
+    AutoSchedulingModule,
   ],
   controllers: [AppController, DashboardController],
   providers: [AppService, DashboardService],

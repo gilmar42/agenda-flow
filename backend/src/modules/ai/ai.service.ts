@@ -197,6 +197,40 @@ Retorne APENAS o texto da mensagem, sem aspas, sem formatação extra.`;
     }
   }
 
+  async generateCRMMessage(
+    workspaceName: string,
+    clientName: string,
+  ): Promise<string> {
+    const fallback = `Olá ${clientName}! Tudo bem? Aqui é da ${workspaceName}. Faz um tempinho que não nos falamos e queria saber se você gostaria de ver alguns horários disponíveis para cuidar da sua rotina.`;
+
+    if (!this.openai) return fallback;
+
+    try {
+      const response = await this.openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Você escreve mensagens curtas, empáticas e profissionais para reengajar clientes de clínicas pelo WhatsApp.',
+          },
+          {
+            role: 'user',
+            content: `Crie uma mensagem em português do Brasil para ${clientName}, cliente da clínica ${workspaceName}. A mensagem deve ser natural, ter no máximo 3 linhas, convidar para verificar horários disponíveis e não prometer diagnóstico ou resultado clínico.`,
+          },
+        ],
+        max_tokens: 140,
+        temperature: 0.7,
+      });
+
+      return response.choices[0]?.message?.content?.trim() || fallback;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Erro ao gerar mensagem de CRM: ${msg}`);
+      return fallback;
+    }
+  }
+
   // ────────────────────────────────────────────────────────────
   //  AGENTE 3 — Conversa Inteligente com Memória Multi-Turno
   // ────────────────────────────────────────────────────────────

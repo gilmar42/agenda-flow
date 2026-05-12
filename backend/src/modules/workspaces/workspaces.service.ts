@@ -14,7 +14,17 @@ export class WorkspacesService {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id },
       include: {
-        users: true,
+        users: {
+          select: {
+            id: true,
+            email: true,
+            name: true,
+            role: true,
+            workspaceId: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
         clients: true,
         appointments: true,
         subscriptions: true,
@@ -31,7 +41,9 @@ export class WorkspacesService {
     });
   }
 
-  async findAll() {
-    return this.prisma.workspace.findMany();
+  async findAll(workspaceId: string) {
+    return this.prisma.workspace.findMany({
+      where: { id: workspaceId },
+    });
   }
 }

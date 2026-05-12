@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+
 export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus?: string }) {
   const [loading, setLoading] = useState(false);
   const [canceling, setCanceling] = useState(false);
@@ -20,7 +22,7 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
         throw new Error('Não autenticado');
       }
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/checkout`, {
+      const res = await fetch(`${apiUrl}/billing/checkout`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -53,7 +55,7 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
         throw new Error('Não autenticado');
       }
 
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/cancel`, {
+      const res = await fetch(`${apiUrl}/billing/cancel`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

@@ -8,17 +8,18 @@ datasource db {
 }
 
 model Workspace {
-  id            String        @id @default(uuid())
-  name          String
-  slug          String        @unique
-  plan          Plan          @default(FREE)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  agents        AIAgent?
-  appointments  Appointment[]
-  clients       Client[]
-  subscriptions Subscription?
-  users         User[]
+  id              String            @id @default(uuid())
+  name            String
+  slug            String            @unique
+  plan            Plan              @default(FREE)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  agents          AIAgent?
+  appointments    Appointment[]
+  autoSchedulings AutoScheduling[]
+  clients         Client[]
+  subscriptions   Subscription?
+  users           User[]
 }
 
 model AIAgent {
@@ -48,19 +49,39 @@ model User {
 }
 
 model Client {
-  id           String        @id @default(uuid())
-  name         String
-  phone        String        @unique
-  email        String?
-  score        Float         @default(100)
-  workspaceId  String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  appointments Appointment[]
-  workspace    Workspace     @relation(fields: [workspaceId], references: [id])
-  pipelines    Pipeline[]
+  id               String            @id @default(uuid())
+  name             String
+  phone            String            @unique
+  email            String?
+  score            Float             @default(100)
+  workspaceId      String
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  appointments     Appointment[]
+  autoSchedulings  AutoScheduling[]
+  workspace        Workspace         @relation(fields: [workspaceId], references: [id])
+  pipelines        Pipeline[]
 
   @@index([workspaceId], map: "Client_workspaceId_fkey")
+}
+
+model AutoScheduling {
+  id               String    @id @default(uuid())
+  clientId         String
+  workspaceId      String
+  strategy         String
+  config           Json
+  active           Boolean   @default(true)
+  nextScheduleDate DateTime
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  client           Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, workspaceId])
+  @@index([workspaceId])
+  @@index([nextScheduleDate])
 }
 
 model Appointment {

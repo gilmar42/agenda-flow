@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import PricingBanner from '@/components/PricingBanner';
 
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+
 export default function PlanosPage() {
   const [currentPlanStatus, setCurrentPlanStatus] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -13,7 +15,7 @@ export default function PlanosPage() {
         const token = localStorage.getItem('access_token');
         if (!token) return;
 
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/status`, {
+        const res = await fetch(`${apiUrl}/billing/status`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },

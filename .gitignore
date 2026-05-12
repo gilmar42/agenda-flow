@@ -44,7 +44,6 @@ backend/.env
 backend/scratch/
 
 # Prisma
-backend/prisma/migrations/
 backend/seed_temp.js
 
 # Tools

@@ -7,6 +7,7 @@ import { AIService } from '../ai/ai.service';
 import { AppointmentStatus } from '@prisma/client';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { AutoSchedulingService } from '../auto-scheduling/auto-scheduling.service';
 
 @Injectable()
 export class SchedulerService implements OnModuleInit {
@@ -18,10 +19,24 @@ export class SchedulerService implements OnModuleInit {
     private ai: AIService,
     private configService: ConfigService,
     @InjectQueue('notifications') private notificationQueue: Queue,
+    private autoSchedulingService: AutoSchedulingService,
   ) {}
 
   async onModuleInit() {
     this.logger.log('Scheduler iniciado.');
+  }
+
+  @Cron('*/15 * * * *', {
+    name: 'auto-scheduling',
+    timeZone: 'America/Sao_Paulo',
+  })
+  async processAutoScheduling() {
+    const result = await this.autoSchedulingService.processDue();
+    if (result.processed > 0) {
+      this.logger.log(
+        `Agendamento automático processou ${result.processed} regra(s).`,
+      );
+    }
   }
 
   // ─────────────────────────────────────────────────────────────

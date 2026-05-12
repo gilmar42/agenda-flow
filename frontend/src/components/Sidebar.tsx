@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
   Calendar, 
+  CalendarClock,
   Users, 
   MessageSquare, 
   Settings, 
@@ -17,6 +18,7 @@ import {
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', href: '/dashboard' },
   { icon: Calendar, label: 'Agenda', href: '/dashboard/appointments' },
+  { icon: CalendarClock, label: 'Auto Agenda', href: '/dashboard/auto-scheduling' },
   { icon: Bot, label: 'Agentes IA', href: '/dashboard/agents' },
   { icon: Users, label: 'Clientes', href: '/dashboard/clients' },
   { icon: MessageSquare, label: 'Mensagens', href: '/dashboard/messages' },

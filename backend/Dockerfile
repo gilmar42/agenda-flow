@@ -30,4 +30,4 @@ COPY --from=build /app/prisma ./prisma
 
 EXPOSE 3001
 
-CMD ["npm", "run", "start:prod"]
+CMD ["npm", "run", "start:prod:migrate"]

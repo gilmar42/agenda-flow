@@ -16,9 +16,19 @@ async function bootstrap() {
     }),
   );
 
-  // Configuração de CORS simplificada e nativa do NestJS
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const productionOrigins =
+    allowedOrigins.length > 0
+      ? allowedOrigins
+      : process.env.APP_URL
+        ? [process.env.APP_URL]
+        : false;
+
   app.enableCors({
-    origin: true, // Reflete a origem da requisição (útil para desenvolvimento)
+    origin: process.env.NODE_ENV === 'production' ? productionOrigins : true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     allowedHeaders: 'Content-Type, Accept, Authorization, apikey',

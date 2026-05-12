@@ -3,6 +3,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AIAnalysisProcessor } from './ai-analysis.processor';
 import { NotificationProcessor } from './notification.processor';
+import { CRMProcessor } from './crm.processor';
 import { AIModule } from '../ai/ai.module';
 import { WhatsappModule } from '../whatsapp/whatsapp.module';
 import { PrismaModule } from '../../prisma/prisma.module';
@@ -58,12 +59,13 @@ import { PrismaModule } from '../../prisma/prisma.module';
     BullModule.registerQueue(
       { name: 'notifications' },
       { name: 'ai-analysis' },
+      { name: 'crm' },
     ),
     AIModule,
     WhatsappModule,
     PrismaModule,
   ],
-  providers: [AIAnalysisProcessor, NotificationProcessor],
+  providers: [AIAnalysisProcessor, NotificationProcessor, CRMProcessor],
   exports: [BullModule],
 })
 export class QueueModule {}

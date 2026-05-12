@@ -11,9 +11,11 @@
     "install:all": "cd backend && npm install && cd ../frontend && npm install",
     "postinstall": "npm run install:all",
     "prisma:gen": "cd backend && npx prisma generate",
+    "prisma:migrate:local": "cd backend && npx prisma migrate dev",
+    "prisma:deploy": "cd backend && npx prisma migrate deploy",
     "prisma:push:local": "cd backend && DATABASE_URL=mysql://root:root_pass@localhost:3307/agendaflow npx prisma db push",
     "prisma:push": "cd backend && DATABASE_URL=$DATABASE_URL_HOST npx prisma db push",
-    "db:deploy": "npm run prisma:push",
+    "db:deploy": "npm run prisma:deploy",
     "db:generate": "npm run prisma:gen",
     "seed:local": "cd backend && DATABASE_URL=mysql://root:root_pass@localhost:3307/agendaflow ts-node prisma/seed.ts",
     "seed": "cd backend && ts-node prisma/seed.ts"
