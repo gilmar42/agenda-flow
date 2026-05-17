@@ -1,0 +1,19 @@
+{
+  "name": "agendaflow-root",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev:backend": "cd backend && npm run start:dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev": "concurrently --names \"BACKEND,FRONTEND\" -c \"magenta,cyan\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "build": "cd backend && npm run build && cd ../frontend && npm run build",
+    "start": "concurrently --names \"BACKEND,FRONTEND\" -c \"magenta,cyan\" \"cd backend && npm run start:prod\" \"cd frontend && npm run start\"",
+    "install:all": "cd backend && npm install && cd ../frontend && npm install",
+    "postinstall": "npm run install:all",
+    "prisma:push": "cd backend && npx prisma db push",
+    "prisma:gen": "cd backend && npx prisma generate"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+:root {
+  --background: #020820; /* Deep navy/royal blue */
+  --foreground: #ffffff;
+  
+  /* Brand Accents */
+  --neon-cyan: #4361ee;
+  --neon-purple: #3a0ca3;
+  --neon-pink: #7209b7;
+  --glass-bg: rgba(255, 255, 255, 0.04);
+  --glass-border: rgba(255, 255, 255, 0.1);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: linear-gradient(135deg, #020820 0%, #0a1950 100%);
+    background-attachment: fixed;
+    color: var(--foreground);
+    font-family: 'Inter', sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    color: var(--foreground);
+    font-weight: 900;
+    letter-spacing: -0.04em;
+  }
+}
+
+@layer components {
+  /* Modern Glassmorphism Card */
+  .glass-card {
+    background: var(--glass-bg);
+    backdrop-filter: blur(32px);
+    -webkit-backdrop-filter: blur(32px);
+    border: 1px solid var(--glass-border);
+    border-radius: 1.5rem;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Efeito de brilho de borda no hover */
+  .glass-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 1.5rem;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0) 100%);
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.5;
+    transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  
+  .glass-card:hover {
+    transform: translateY(-4px);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), 0 0 25px rgba(67, 97, 238, 0.2);
+  }
+
+  .glass-card:hover::before {
+    opacity: 1;
+    background: linear-gradient(135deg, #4eccff 0%, #4361ee 100%);
+  }
+
+  /* Botão Premium Moderno */
+  .premium-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 1.25rem 2.5rem;
+    border-radius: 9999px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-size: 14px;
+    color: #fff;
+    background: linear-gradient(90deg, #3f37c9, #4895ef);
+    background-size: 200% auto;
+    box-shadow: 0 10px 25px -5px rgba(67, 97, 238, 0.5);
+    transition: all 0.4s ease;
+    cursor: pointer;
+    border: none;
+    position: relative;
+    z-index: 1;
+  }
+
+  .premium-button:hover {
+    background-position: right center;
+    transform: scale(1.03) translateY(-2px);
+    box-shadow: 0 15px 35px -5px rgba(72, 149, 239, 0.6);
+  }
+
+  /* Animações e Utilitários */
+  .animate-in {
+    animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  
+  .mesh-bg {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    background: radial-gradient(circle at 10% 20%, rgba(67, 97, 238, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 90% 80%, rgba(72, 149, 239, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(114, 9, 183, 0.05) 0%, transparent 60%);
+  }
+
+  .floating-orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(80px);
+    animation: float 20s infinite ease-in-out alternate;
+    opacity: 0.5;
+    z-index: -1;
+  }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes float {
+  0% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -50px) scale(1.1); }
+  66% { transform: translate(-20px, 20px) scale(0.9); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+
+/* Minimalist Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--background); }
+::-webkit-scrollbar-thumb { 
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.2); }
+
+::selection {
+  background-color: var(--neon-purple);
+  color: #fff;
+}

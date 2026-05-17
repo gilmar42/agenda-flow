@@ -1,0 +1,41 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { AllExceptionsFilter } from './common/filters/http-exception.filter';
+
+async function bootstrap() {
+  const logger = new Logger('Bootstrap');
+  const app = await NestFactory.create(AppModule);
+
+  // Configuração de CORS simplificada e nativa do NestJS
+  app.enableCors({
+    origin: true, // Reflete a origem da requisição (útil para desenvolvimento)
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    credentials: true,
+    allowedHeaders: 'Content-Type, Accept, Authorization, apikey',
+  });
+
+  app.setGlobalPrefix('api');
+
+  // Pipes de validação global
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // Remove campos que não estão no DTO
+      forbidNonWhitelisted: false, // Não dá erro se houver campos extras, apenas os ignora
+      transform: true, // Transforma os tipos automaticamente (ex: string -> number)
+    }),
+  );
+
+  app.useGlobalFilters(new AllExceptionsFilter());
+
+  const port = process.env.PORT ?? 3001;
+  // Ouvir em todas as interfaces para garantir acessibilidade
+  await app.listen(port, '0.0.0.0');
+
+  logger.log(`\n🚀 [BACKEND] Online em: http://localhost:${port}`);
+  logger.log(`📡 [CORS] Middleware Manual Ativado (Origin Reflection mode)\n`);
+}
+bootstrap().catch((err) => {
+  console.error('❌ Falha crítica no bootstrap do sistema:', err);
+});
