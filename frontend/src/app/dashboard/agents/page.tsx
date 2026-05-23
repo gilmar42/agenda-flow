@@ -341,7 +341,7 @@ export default function AgentsPage() {
                   <RefreshCw size={14} /> Retreinar
                 </div>
                 <p className="text-sm text-blue-50/80 leading-relaxed font-medium">
-                  O botão "Retreinar" apaga apenas as instruções adicionais, restaurando o agente ao comportamento padrão clínico. A base permanece intacta.
+                  O botão &quot;Retreinar&quot; apaga apenas as instruções adicionais, restaurando o agente ao comportamento padrão clínico. A base permanece intacta.
                 </p>
               </div>
 

@@ -1,11 +1,27 @@
-import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, Req, Get } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
+  Req,
+  Get,
+  Headers,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { MercadoPagoService } from './mercadopago.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PlanType } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
+import { verifyHmacSha256Signature } from '../../common/security/webhook-signature.util';
 
 @Controller('billing')
 export class BillingController {
-  constructor(private readonly mpService: MercadoPagoService) {}
+  constructor(
+    private readonly mpService: MercadoPagoService,
+    private readonly configService: ConfigService,
+  ) {}
 
   @UseGuards(JwtAuthGuard)
   @Post('checkout')
@@ -14,6 +30,7 @@ export class BillingController {
     const checkoutUrl = await this.mpService.createSubscription(
       workspaceId,
       planType,
+      req.user.email,
     );
     return { url: checkoutUrl };
   }
@@ -39,7 +56,33 @@ export class BillingController {
 
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
-  async handleWebhook(@Body() data: any) {
+  async handleWebhook(
+    @Body() data: any,
+    @Headers('x-webhook-token') webhookToken?: string,
+    @Headers('x-webhook-signature') webhookSignature?: string,
+    @Req() req?: any,
+  ) {
+    const expectedToken = this.configService.get<string>(
+      'MERCADO_PAGO_WEBHOOK_TOKEN',
+    );
+    if (expectedToken && webhookToken !== expectedToken) {
+      throw new UnauthorizedException('Webhook do Mercado Pago não autorizado');
+    }
+
+    const signatureSecret = this.configService.get<string>(
+      'MERCADO_PAGO_WEBHOOK_SECRET',
+    );
+    const isValidSignature = verifyHmacSha256Signature(
+      req?.rawBody,
+      webhookSignature,
+      signatureSecret,
+    );
+    if (!isValidSignature) {
+      throw new UnauthorizedException(
+        'Assinatura do webhook inválida. Use o formato sha256=<hash>.',
+      );
+    }
+
     await this.mpService.handleWebhook(data);
     return { status: 'received' };
   }

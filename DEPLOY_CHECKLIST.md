@@ -62,25 +62,21 @@ npm run build
 # Node.js Web App
 # Root directory: /backend
 # Build command: npm run build
-# Start command: node dist/main.js
+# Start command: node dist/src/main.js
 ```
 
 ---
 
-## 🔴 PROBLEMAS IDENTIFICADOS
+## 🔴 PROBLEMAS IDENTIFICADOS & RESOLVIDOS
 
-### Problema 1: Evolution API (WhatsApp)
-A Evolution API precisa estar rodando em algum servidor. Na Hostinger Business você pode:
-- Contratar um VPS adicional
-- Usar outro serviço de WhatsApp API (Twilio, WPPConnect)
+### Problema 1: Conflitos de Migração com Evolution API (RESOLVIDO)
+Os bancos de dados do backend e da Evolution API foram separados (`agendaflow` e `evolution` respectivamente) para evitar colisões nas migrações do Prisma. O `init.sql` inicializa ambos de forma automática no Docker.
 
 ### Problema 2: Redis
-O BullMQ precisa de Redis. Soluções:
-- Usar serviço externo (Upstash Redis Cloud - plano gratuito)
-- Desabilitar BullMQ (não usar filas assíncronas)
+O BullMQ precisa de Redis. Em produção via Docker, o container `evolution_redis` gerencia isso automaticamente. Caso queira rodar fora do Docker, use um serviço externo (como Upstash).
 
 ### Problema 3: Banco de dados
-O MySQL da Hostinger precisa ser configurado com as credenciais corretas.
+O MySQL precisa ser configurado com as credenciais corretas no arquivo `.env`.
 
 ---
 

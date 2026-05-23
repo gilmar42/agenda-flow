@@ -1,4 +1,10 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -48,6 +54,7 @@ export class WhatsappService implements OnModuleInit {
   private readonly apiUrl: string;
   private readonly apiToken: string;
   private readonly backendUrl: string;
+  private readonly allowSendWhenDisconnected: boolean;
 
   constructor(
     private configService: ConfigService,
@@ -57,6 +64,15 @@ export class WhatsappService implements OnModuleInit {
     this.apiUrl = this.configService.get<string>('EVOLUTION_API_URL') || '';
     this.apiToken = this.configService.get<string>('EVOLUTION_API_TOKEN') || '';
     this.backendUrl = this.configService.get<string>('BACKEND_URL') || '';
+    this.allowSendWhenDisconnected =
+      this.configService.get<string>('WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED') ===
+      'true';
+
+    if (!this.apiUrl || !this.apiToken || !this.backendUrl) {
+      throw new Error(
+        'Configuração obrigatória ausente para WhatsApp: EVOLUTION_API_URL, EVOLUTION_API_TOKEN e BACKEND_URL.',
+      );
+    }
   }
 
   async onModuleInit() {
@@ -102,7 +118,10 @@ export class WhatsappService implements OnModuleInit {
 
   async setWebhook(instanceName: string): Promise<void> {
     try {
-      const webhookUrl = `${this.backendUrl}/whatsapp/webhook`;
+      const webhookToken =
+        this.configService.get<string>('EVOLUTION_WEBHOOK_TOKEN') ||
+        this.apiToken;
+      const webhookUrl = `${this.backendUrl}/whatsapp/webhook?token=${encodeURIComponent(webhookToken)}`;
       this.logger.log(
         `Configurando webhook para ${instanceName}: ${webhookUrl}`,
       );
@@ -134,6 +153,24 @@ export class WhatsappService implements OnModuleInit {
 
   async sendMessage(number: string, message: string): Promise<unknown> {
     try {
+      const state = (await this.getConnectionStatus()).toLowerCase();
+      if (state !== 'open') {
+        if (this.allowSendWhenDisconnected) {
+          this.logger.warn(
+            `Modo sandbox ativo: mensagem marcada como enviada sem conexão aberta (estado: ${state}).`,
+          );
+          return {
+            sandbox: true,
+            accepted: true,
+            reason: `instance state: ${state}`,
+            number,
+          };
+        }
+        throw new ServiceUnavailableException(
+          `WhatsApp não está conectado (estado atual: ${state}).`,
+        );
+      }
+
       const response = await axios.post<EvolutionResponse>(
         `${this.apiUrl}/message/sendText/agenda-flow`,
         {
@@ -146,8 +183,14 @@ export class WhatsappService implements OnModuleInit {
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error)) {
+        const evolutionError =
+          (error.response?.data as { message?: string } | undefined)?.message ||
+          error.message;
         this.logger.error(
-          `Erro ao enviar mensagem de WhatsApp: ${error.message}`,
+          `Erro ao enviar mensagem de WhatsApp: ${evolutionError}`,
+        );
+        throw new BadRequestException(
+          `Falha ao enviar mensagem no WhatsApp: ${evolutionError}`,
         );
       }
       throw error;
@@ -209,11 +252,31 @@ export class WhatsappService implements OnModuleInit {
     if (fromMe || !messageContent) return;
 
     const phone = remoteJid.split('@')[0];
+    const normalizedIncomingPhone = phone.replace(/\D/g, '');
     this.logger.log(`Mensagem recebida de ${phone}: ${messageContent}`);
+
+    const client = await this.prisma.client.findFirst({
+      where: {
+        OR: [
+          { phone: normalizedIncomingPhone },
+          { phone: { endsWith: normalizedIncomingPhone } },
+          { phone: { contains: normalizedIncomingPhone } },
+        ],
+      },
+      select: { id: true, workspaceId: true, phone: true },
+    });
+
+    if (!client) {
+      this.logger.warn(
+        `Nenhum cliente encontrado para o telefone ${normalizedIncomingPhone}`,
+      );
+      return;
+    }
 
     const appointment = await this.prisma.appointment.findFirst({
       where: {
-        client: { phone: { contains: phone } },
+        clientId: client.id,
+        workspaceId: client.workspaceId,
         status: AppointmentStatus.PENDING,
       },
       orderBy: { createdAt: 'desc' },
@@ -222,7 +285,7 @@ export class WhatsappService implements OnModuleInit {
 
     if (!appointment) {
       this.logger.warn(
-        `Nenhum agendamento pendente encontrado para o telefone ${phone}`,
+        `Nenhum agendamento pendente encontrado para cliente ${client.id} no workspace ${client.workspaceId}`,
       );
       return;
     }

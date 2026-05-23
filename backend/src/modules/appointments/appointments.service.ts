@@ -2,18 +2,42 @@ import {
   Injectable,
   ConflictException,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import { AppointmentStatus } from '@prisma/client';
+import {
+  IsDateString,
+  IsEnum,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 
 export class CreateAppointmentData {
+  @IsDateString()
   startTime: string | Date;
+
+  @IsDateString()
   endTime: string | Date;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
   clientName?: string;
+
+  @IsOptional()
+  @IsString()
   clientPhone?: string;
+
+  @IsOptional()
+  @IsString()
   clientId?: string;
+
+  @IsOptional()
+  @IsEnum(AppointmentStatus)
   status?: AppointmentStatus;
 }
 
@@ -52,7 +76,11 @@ export class AppointmentsService {
       clientId = client.id;
     }
 
-    if (!clientId) throw new Error('Dados do cliente não fornecidos');
+    if (!clientId) {
+      throw new BadRequestException(
+        'Dados do cliente não fornecidos (clientId ou clientPhone).',
+      );
+    }
 
     // Concurrency check
     const startTimeParsed = new Date(startTime);

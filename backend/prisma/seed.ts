@@ -31,9 +31,15 @@ async function main() {
     },
   });
 
-  // 3. Criar Cliente de Teste vinculado ao Workspace
-  const client = await prisma.client.create({
-    data: {
+  // 3. Criar Cliente de Teste vinculado ao Workspace (usando upsert para idempotência)
+  const client = await prisma.client.upsert({
+    where: { phone: '5511999998888' },
+    update: {
+      name: 'João Silva (Teste)',
+      email: 'joao@teste.com',
+      score: 100,
+    },
+    create: {
       name: 'João Silva (Teste)',
       phone: '5511999998888',
       email: 'joao@teste.com',

@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MercadoPagoConfig, PreApproval } from 'mercadopago';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -8,6 +13,7 @@ import { PlanType, SubscriptionStatus } from '@prisma/client';
 export class MercadoPagoService {
   private readonly client: MercadoPagoConfig;
   private readonly logger = new Logger(MercadoPagoService.name);
+  private readonly sandboxBypass: boolean;
 
   constructor(
     private configService: ConfigService,
@@ -16,20 +22,50 @@ export class MercadoPagoService {
     const accessToken = this.configService.get<string>(
       'MERCADO_PAGO_ACCESS_TOKEN',
     );
+    const appUrl = this.configService.get<string>('APP_URL');
+    if (!accessToken || !appUrl) {
+      throw new Error(
+        'Configuração obrigatória ausente para Billing: MERCADO_PAGO_ACCESS_TOKEN e APP_URL.',
+      );
+    }
     this.client = new MercadoPagoConfig({
-      accessToken: accessToken || 'TEST-TOKEN',
+      accessToken,
     });
+    this.sandboxBypass =
+      this.configService.get<string>('MERCADO_PAGO_SANDBOX_BYPASS') === 'true';
   }
 
   async createSubscription(
     workspaceId: string,
     planType: PlanType,
+    payerEmail: string,
   ): Promise<string> {
     const preApproval = new PreApproval(this.client);
 
     const amount = planType === PlanType.ANNUAL ? 550 : 50;
     const frequency = 1;
     const frequencyType = 'months';
+
+    if (this.sandboxBypass) {
+      this.logger.warn('Modo sandbox do Mercado Pago ativo: checkout simulado.');
+      await this.prisma.subscription.upsert({
+        where: { workspaceId },
+        update: {
+          externalId: `sandbox-${workspaceId}`,
+          planType,
+          status: SubscriptionStatus.TRIAL,
+          trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+        create: {
+          workspaceId,
+          externalId: `sandbox-${workspaceId}`,
+          planType,
+          status: SubscriptionStatus.TRIAL,
+          trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        },
+      });
+      return `${this.configService.get<string>('APP_URL')}/dashboard/planos?sandbox=1`;
+    }
 
     try {
       const response = await preApproval.create({
@@ -46,7 +82,7 @@ export class MercadoPagoService {
               frequency_type: 'days',
             },
           } as any,
-          payer_email: 'test_user_123@testuser.com', // Substituir pelo real
+          payer_email: payerEmail,
           status: 'pending',
         },
       });
@@ -70,10 +106,20 @@ export class MercadoPagoService {
 
       return response.init_point!;
     } catch (error: any) {
+      const status = error?.status ?? error?.cause?.status;
+      const message =
+        (error?.message as string) || 'Falha desconhecida no Mercado Pago.';
       this.logger.error(
-        `Erro ao criar assinatura no Mercado Pago: ${error.message as string}`,
+        `Erro ao criar assinatura no Mercado Pago: ${message}`,
       );
-      throw error;
+      if (status === 401 || status === 403) {
+        throw new ServiceUnavailableException(
+          'Integração Mercado Pago não autorizada. Verifique o token de acesso.',
+        );
+      }
+      throw new BadRequestException(
+        `Não foi possível iniciar o checkout no Mercado Pago: ${message}`,
+      );
     }
   }
 
