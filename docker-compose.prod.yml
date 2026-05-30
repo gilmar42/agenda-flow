@@ -14,6 +14,11 @@ services:
     volumes:
       - evolution_mysqldata:/var/lib/mysql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     networks:
       - agendaflow_net
 
@@ -43,8 +48,10 @@ services:
       - CACHE_REDIS_PREFIX_KEY=evolution
       - INSTANCE_AUTO_RECONNECT=true
     depends_on:
-      - evolution_db
-      - evolution_redis
+      evolution_db:
+        condition: service_healthy
+      evolution_redis:
+        condition: service_started
     volumes:
       - evolution_instances:/evolution/instances
     networks:
@@ -76,9 +83,12 @@ services:
       - MERCADO_PAGO_WEBHOOK_SECRET=${MERCADO_PAGO_WEBHOOK_SECRET}
       - APP_URL=https://${DOMAIN}
     depends_on:
-      - evolution_db
-      - evolution_redis
-      - evolution_api
+      evolution_db:
+        condition: service_healthy
+      evolution_redis:
+        condition: service_started
+      evolution_api:
+        condition: service_started
     networks:
       - agendaflow_net
     ports:
@@ -91,6 +101,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
+        NEXT_BUILD_ID: ${NEXT_BUILD_ID:-}
     container_name: agendaflow_frontend
     restart: always
     environment:
@@ -98,6 +109,15 @@ services:
       - NODE_ENV=production
     depends_on:
       - backend
+    networks:
+      - agendaflow_net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: agendaflow_certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
     networks:
       - agendaflow_net
 

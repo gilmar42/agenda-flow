@@ -30,4 +30,4 @@ COPY --from=build /app/prisma ./prisma
 
 EXPOSE 3001
 
-CMD ["npm", "run", "start:prod:migrate"]
+CMD ["sh", "-c", "until ./node_modules/.bin/prisma migrate deploy; do echo 'Aguardando MySQL para aplicar migrations...'; sleep 5; done; node dist/src/main"]
