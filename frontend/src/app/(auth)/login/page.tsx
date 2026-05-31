@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, ArrowRight, Loader2, Eye, EyeOff, Zap } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function LoginPage() {
     setError(null);
     try {
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/auth/login`,
+        `${apiUrl}/auth/login`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }
       );
       const data = await res.json();

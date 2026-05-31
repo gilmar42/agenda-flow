@@ -93,12 +93,12 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: ${PUBLIC_BASE_URL}/api
+        NEXT_PUBLIC_API_URL: /api
         NEXT_BUILD_ID: ${NEXT_BUILD_ID:-}
     container_name: agendaflow_frontend
     restart: always
     environment:
-      NEXT_PUBLIC_API_URL: ${PUBLIC_BASE_URL}/api
+      NEXT_PUBLIC_API_URL: /api
       NODE_ENV: production
     depends_on:
       - backend

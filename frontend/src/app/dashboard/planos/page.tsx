@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import PricingBanner from '@/components/PricingBanner';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { apiUrl } from '@/lib/api-url';
 
 export default function PlanosPage() {
   const [currentPlanStatus, setCurrentPlanStatus] = useState<string | undefined>(undefined);

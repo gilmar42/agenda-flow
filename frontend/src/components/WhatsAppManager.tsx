@@ -10,6 +10,7 @@ import {
   Clock,
   Zap
 } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 
 type ConnectionState = 'open' | 'connecting' | 'disconnected' | 'loading' | 'close' | 'refused';
 
@@ -24,7 +25,7 @@ export default function WhatsAppManager() {
 
   const fetchStatus = async () => {
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/whatsapp/status`, {
+      const response = await fetch(`${apiUrl}/whatsapp/status`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`
         }
@@ -48,7 +49,7 @@ export default function WhatsAppManager() {
     setPairingCode(null);
     setShowPairingForm(false);
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/whatsapp/qrcode`, {
+      const response = await fetch(`${apiUrl}/whatsapp/qrcode`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`
         }
@@ -76,7 +77,7 @@ export default function WhatsAppManager() {
     setQrCode(null);
     try {
       const cleanNumber = phoneNumber.replace(/\D/g, '');
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/whatsapp/qrcode?number=${cleanNumber}`, {
+      const response = await fetch(`${apiUrl}/whatsapp/qrcode?number=${cleanNumber}`, {
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`
         }
@@ -98,7 +99,7 @@ export default function WhatsAppManager() {
     if (!confirm('Desconectar aparelho?')) return;
     setLoading(true);
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/whatsapp/logout`, {
+      await fetch(`${apiUrl}/whatsapp/logout`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('access_token')}`

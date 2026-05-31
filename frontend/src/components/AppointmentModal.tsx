@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { X, Calendar, Clock, User, Phone, Loader2, CheckCircle2 } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 
 interface AppointmentModalProps {
   isOpen: boolean;
@@ -26,7 +27,6 @@ export default function AppointmentModal({ isOpen, onClose, onSuccess }: Appoint
     setLoading(true);
     try {
       const token = localStorage.getItem('access_token');
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
       
       const startTime = new Date(`${formData.date}T${formData.time}:00`);
       const endTime = new Date(startTime.getTime() + 60 * 60 * 1000); // 1h depois

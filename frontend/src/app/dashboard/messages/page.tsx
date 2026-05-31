@@ -12,8 +12,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { apiUrl } from '@/lib/api-url';
 
 interface ConversationMessage {
   id: string;

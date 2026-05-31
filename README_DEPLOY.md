@@ -19,6 +19,7 @@ No `.env`, preencha principalmente:
   - antes do SSL: `http://app.seudominio.com`
   - depois do SSL: `https://app.seudominio.com`
   - IP: `http://SEU_IP`
+  - não use `http://seu_dominio_ou_ip`; substitua pelo domínio/IP real
 - `DOMAIN`: domínio sem protocolo, ex: `app.seudominio.com`
 - `CERTBOT_EMAIL`: e-mail para emissão do certificado Let's Encrypt
 - `NEXT_BUILD_ID`: um identificador único por deploy, ex: hash do commit ou data/hora
@@ -31,6 +32,8 @@ docker compose -f docker-compose.hostinger.yml --env-file .env up -d --build
 ```
 
 O backend executa `prisma migrate deploy` ao iniciar. Isso cria a tabela `Appointment` e as demais tabelas do Prisma quando o banco ainda não foi migrado.
+
+O frontend usa `/api` em produção, então as chamadas saem pela mesma origem do site e passam pelo Nginx. Isso evita CORS e mixed content quando o site está em HTTPS.
 
 ## 4. Ativar HTTPS
 Com o DNS do domínio já apontado para a VPS e a porta 80 acessível:

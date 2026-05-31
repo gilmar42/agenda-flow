@@ -10,6 +10,7 @@ import {
   Bot
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { apiUrl } from '@/lib/api-url';
 import Link from 'next/link';
 
 interface Appointment {
@@ -36,7 +37,6 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem('access_token');
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
       const res = await fetch(`${apiUrl}/appointments`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });

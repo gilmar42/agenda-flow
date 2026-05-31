@@ -8,6 +8,7 @@ import {
   XCircle,
   TrendingUp
 } from 'lucide-react';
+import { apiUrl } from '@/lib/api-url';
 
 interface StatsData {
   total: number;
@@ -24,7 +25,6 @@ export default function DashboardStats() {
     async function fetchStats() {
       try {
         const token = localStorage.getItem('access_token');
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
         const res = await fetch(`${apiUrl}/dashboard/stats`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });

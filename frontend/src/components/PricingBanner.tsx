@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { apiUrl } from '@/lib/api-url';
 
 export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus?: string }) {
   const [loading, setLoading] = useState(false);

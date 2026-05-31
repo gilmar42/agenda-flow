@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { apiUrl } from '@/lib/api-url';
 import {
   User, Mail, Lock, Building2, ArrowRight,
   CheckCircle2, Loader2, Eye, EyeOff, Zap
@@ -35,7 +36,7 @@ export default function RegisterPage() {
     setError(null);
     try {
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'}/auth/register`,
+        `${apiUrl}/auth/register`,
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }
       );
       const data = await res.json();

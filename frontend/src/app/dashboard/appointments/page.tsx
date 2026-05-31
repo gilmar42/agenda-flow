@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Search, Plus, Filter, Clock, AlertCircle, Loader2 } from 'lucide-react';
 import { formatStatus, formatRisk } from '@/hooks/useFormat';
 import AppointmentModal from '@/components/AppointmentModal';
+import { apiUrl } from '@/lib/api-url';
 
 interface Appointment {
   id: string;
@@ -26,7 +27,6 @@ export default function AppointmentsPage() {
     try {
       setLoading(true);
       const token = localStorage.getItem('access_token');
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
       const response = await fetch(`${apiUrl}/appointments`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });

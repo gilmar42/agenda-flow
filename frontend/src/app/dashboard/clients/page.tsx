@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Mail, Phone, Plus, Search, Filter, Loader2, AlertCircle, X } from 'lucide-react';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { apiUrl } from '@/lib/api-url';
 
 interface Client {
   id: string;

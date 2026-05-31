@@ -15,8 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-
-const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001/api';
+import { apiUrl } from '@/lib/api-url';
 
 export default function AgentsPage() {
   const [loading, setLoading] = useState(true);
