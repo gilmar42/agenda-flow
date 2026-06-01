@@ -16,6 +16,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+      start_period: 30s
     networks:
       - agendaflow_net
 
@@ -25,6 +26,11 @@ services:
     restart: always
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   evolution_api:
     image: evoapicloud/evolution-api:latest
@@ -42,6 +48,7 @@ services:
       CACHE_REDIS_URI: redis://evolution_redis:6379
       CACHE_REDIS_PREFIX_KEY: evolution
       INSTANCE_AUTO_RECONNECT: "true"
+      TZ: ${TZ:-America/Sao_Paulo}
     depends_on:
       evolution_db:
         condition: service_healthy
@@ -51,6 +58,12 @@ services:
       - evolution_instances:/evolution/instances
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   backend:
     build:
@@ -62,8 +75,14 @@ services:
     restart: always
     environment:
       DATABASE_URL: mysql://root:${DB_ROOT_PASSWORD}@evolution_db:3306/${DB_NAME}
+      DB_HOST: evolution_db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: evolution_redis
       REDIS_PORT: 6379
+      REDIS_URL: redis://evolution_redis:6379
       EVOLUTION_API_URL: http://evolution_api:8080
       EVOLUTION_API_TOKEN: ${EVOLUTION_API_TOKEN}
       EVOLUTION_WEBHOOK_TOKEN: ${EVOLUTION_WEBHOOK_TOKEN}
@@ -72,21 +91,31 @@ services:
       NODE_ENV: production
       PORT: 3001
       BACKEND_URL: ${PUBLIC_BASE_URL}/api
+      ALLOWED_ORIGINS: ${PUBLIC_BASE_URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       MERCADO_PAGO_ACCESS_TOKEN: ${MERCADO_PAGO_ACCESS_TOKEN}
+      MERCADO_PAGO_PUBLIC_KEY: ${MERCADO_PAGO_PUBLIC_KEY:-}
       MERCADO_PAGO_WEBHOOK_TOKEN: ${MERCADO_PAGO_WEBHOOK_TOKEN}
       MERCADO_PAGO_WEBHOOK_SECRET: ${MERCADO_PAGO_WEBHOOK_SECRET}
       APP_URL: ${PUBLIC_BASE_URL}
       WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED: ${WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED}
       MERCADO_PAGO_SANDBOX_BYPASS: ${MERCADO_PAGO_SANDBOX_BYPASS}
+      TZ: ${TZ:-America/Sao_Paulo}
     depends_on:
       evolution_db:
         condition: service_healthy
       evolution_redis:
-        condition: service_started
+        condition: service_healthy
       evolution_api:
         condition: service_started
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   frontend:
     build:
@@ -100,10 +129,18 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: /api
       NODE_ENV: production
+      TZ: ${TZ:-America/Sao_Paulo}
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   nginx:
     image: nginx:alpine
@@ -117,10 +154,17 @@ services:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
     depends_on:
-      - frontend
-      - backend
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
 
   certbot:
     image: certbot/certbot:latest

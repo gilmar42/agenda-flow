@@ -1,4 +1,4 @@
-# Guia de Deploy - AgendaFlow (Hostinger VPS)
+# Guia de Deploy - AgendaFlow na Hostinger VPS com Docker
 
 Este guia usa o arquivo dedicado `docker-compose.hostinger.yml`.
 
@@ -10,25 +10,26 @@ Este guia usa o arquivo dedicado `docker-compose.hostinger.yml`.
 ```bash
 git clone https://github.com/gilmar42/agendaInteligente.git
 cd agendaInteligente
-cp .env.hostinger.example .env
 nano .env
 ```
 
 No `.env`, preencha principalmente:
-- `PUBLIC_BASE_URL`:
-  - antes do SSL: `http://app.seudominio.com`
-  - depois do SSL: `https://app.seudominio.com`
-  - IP: `http://SEU_IP`
-  - não use `http://seu_dominio_ou_ip`; substitua pelo domínio/IP real
+- `PUBLIC_BASE_URL=https://agenda-flow.online`
 - `DOMAIN`: domínio sem protocolo, ex: `app.seudominio.com`
 - `CERTBOT_EMAIL`: e-mail para emissão do certificado Let's Encrypt
-- `NEXT_BUILD_ID`: um identificador único por deploy, ex: hash do commit ou data/hora
-- `DB_ROOT_PASSWORD`, `DB_PASSWORD`, `JWT_SECRET`
-- tokens da Evolution e Mercado Pago
+- `NEXT_BUILD_ID`: um identificador único por deploy, ex: data/hora ou hash do commit
+- `DB_ROOT_PASSWORD`, `DB_PASSWORD`, `JWT_SECRET`, `EVOLUTION_API_TOKEN`, `EVOLUTION_WEBHOOK_TOKEN`, `EVOLUTION_WEBHOOK_SECRET`
+- `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`
+
+Antes de subir, aponte o DNS do domínio para o IP da VPS Hostinger:
+- registro `A` para `agenda-flow.online`
+- opcional: registro `A` para `www.agenda-flow.online`
 
 ## 3. Subir a stack
 ```bash
-docker compose -f docker-compose.hostinger.yml --env-file .env up -d --build
+chmod +x scripts/check_production_env.sh scripts/deploy_hostinger.sh scripts/enable_https.sh scripts/renew_https.sh
+./scripts/check_production_env.sh
+./scripts/deploy_hostinger.sh
 ```
 
 O backend executa `prisma migrate deploy` ao iniciar. Isso cria a tabela `Appointment` e as demais tabelas do Prisma quando o banco ainda não foi migrado.
@@ -39,22 +40,28 @@ O frontend usa `/api` em produção, então as chamadas saem pela mesma origem d
 Com o DNS do domínio já apontado para a VPS e a porta 80 acessível:
 
 ```bash
-chmod +x scripts/enable_https.sh
 set -a && . ./.env && set +a
 ./scripts/enable_https.sh
 ```
 
-Depois que o script concluir, altere `PUBLIC_BASE_URL` no `.env` para `https://SEU_DOMINIO` e recrie frontend/backend:
+Depois que o script concluir, recrie os containers para garantir que frontend/backend usam a URL HTTPS:
 
 ```bash
 docker compose -f docker-compose.hostinger.yml --env-file .env up -d --build frontend backend nginx
 ```
 
+Para renovar certificados manualmente:
+
+```bash
+./scripts/renew_https.sh
+```
+
 ## 5. Validar
 - Frontend: `http://SEU_DOMINIO_OU_IP`
 - Frontend com SSL: `https://SEU_DOMINIO`
-- API: `http://SEU_DOMINIO_OU_IP/api/health`
+- API: `http://SEU_DOMINIO/api/health`
 - API com SSL: `https://SEU_DOMINIO/api/health`
+- Nginx: `https://SEU_DOMINIO/health`
 
 Para conferir a tabela de agendamentos:
 
@@ -75,6 +82,7 @@ No `.env`:
 ## 7. Operação
 - Logs: `docker compose -f docker-compose.hostinger.yml logs -f`
 - Reiniciar: `docker compose -f docker-compose.hostinger.yml restart`
+- Status: `docker compose -f docker-compose.hostinger.yml --env-file .env ps`
 - Atualizar:
 ```bash
 git pull

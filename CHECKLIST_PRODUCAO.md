@@ -1,24 +1,26 @@
-# 🏁 Checklist de Produção: AgendaFlow SaaS
+# Checklist de Producao - AgendaFlow
 
-Este guia consolida as configurações obrigatórias para um deploy estável.
+## Obrigatorio antes de abrir para clientes
+- [ ] Confirmar DNS do dominio `agenda-flow.online`
+- [ ] Preencher `CERTBOT_EMAIL` no `.env`
+- [ ] Rodar `./scripts/deploy_hostinger.sh`
+- [ ] Rodar `./scripts/enable_https.sh`
+- [ ] Validar `https://agenda-flow.online/api/health`
+- [ ] Configurar webhook da Evolution API no startup do backend
+- [ ] Configurar webhook do Mercado Pago:
+  `https://agenda-flow.online/api/billing/webhook`
 
-## 1. Infraestrutura (Backend NestJS)
-- [x] **Bind Host:** Configurado em `app.listen(port, '0.0.0.0')` em `main.ts`.
-- [x] **Dynamic Port:** Usando `process.env.PORT`.
-- [x] **Build Script:** `npm run build` gerando pasta `dist/`.
-- [x] **Start Prod:** `node dist/main` configurado.
+## Seguranca
+- [x] `JWT_SECRET` forte
+- [x] Senhas fortes de MySQL
+- [x] Tokens separados para API e webhooks
+- [x] CORS restrito a `PUBLIC_BASE_URL` no Docker de producao
+- [x] Nginx com headers basicos de seguranca em HTTPS
+- [ ] Rotacionar chaves que ja foram expostas fora do servidor, se aplicavel
 
-## 2. Variáveis de Ambiente (.env)
-- [ ] **NEXT_PUBLIC_API_URL:** (Frontend) Substituir `localhost` pelo domínio real da API.
-- [ ] **BACKEND_URL:** (Backend) Deve ser a URL pública para webhooks.
-- [ ] **DATABASE_URL:** Usar o IP/Host de produção do MySQL.
-- [ ] **EVOLUTION_API_URL:** URL pública ou IP interno da Evolution API.
-
-## 3. Segurança e Performance
-- [ ] **JWT_SECRET:** Alterar para uma string longa e aleatória.
-- [ ] **CORS:** Configuração atual está no modo "Reflect", ideal para múltiplos domínios.
-- [ ] **Prisma:** Garantir `npx prisma db push` no servidor antes do start para criar o banco real.
-
-## 4. Serviços de Fundo (Workers)
-- [ ] **Redis:** Garantir que o Redis esteja acessível para o BullMQ processar os agendamentos.
-- [ ] **Persistência:** Garantir que os volumes da Evolution API no Docker (`evolution_instances`) tenham backup.
+## Operacao
+- [x] Dados persistidos em volumes Docker
+- [x] Migrations Prisma aplicadas automaticamente no start do backend
+- [x] Certbot configurado por volume compartilhado
+- [ ] Agendar renovacao mensal ou semanal:
+  `cd /caminho/do/projeto && ./scripts/renew_https.sh`

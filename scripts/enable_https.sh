@@ -15,9 +15,9 @@ if [ -z "$EMAIL" ]; then
   exit 1
 fi
 
-docker compose -f "$COMPOSE_FILE" up -d nginx
+docker compose -f "$COMPOSE_FILE" --env-file .env up -d nginx
 
-docker compose -f "$COMPOSE_FILE" run --rm certbot certonly \
+docker compose -f "$COMPOSE_FILE" --env-file .env run --rm certbot certonly \
   --webroot \
   --webroot-path /var/www/certbot \
   --email "$EMAIL" \
@@ -28,6 +28,6 @@ docker compose -f "$COMPOSE_FILE" run --rm certbot certonly \
 export DOMAIN
 sed "s|\${DOMAIN}|$DOMAIN|g" nginx/nginx.ssl.conf.template > nginx/nginx.conf
 
-docker compose -f "$COMPOSE_FILE" restart nginx
+docker compose -f "$COMPOSE_FILE" --env-file .env restart nginx
 
 echo "HTTPS ativo em https://$DOMAIN"
