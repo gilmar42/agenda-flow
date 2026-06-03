@@ -13,7 +13,6 @@ import { PlanType, SubscriptionStatus } from '@prisma/client';
 export class MercadoPagoService {
   private readonly client: MercadoPagoConfig;
   private readonly logger = new Logger(MercadoPagoService.name);
-  private readonly sandboxBypass: boolean;
 
   constructor(
     private configService: ConfigService,
@@ -31,8 +30,6 @@ export class MercadoPagoService {
     this.client = new MercadoPagoConfig({
       accessToken,
     });
-    this.sandboxBypass =
-      this.configService.get<string>('MERCADO_PAGO_SANDBOX_BYPASS') === 'true';
   }
 
   async createSubscription(
@@ -46,27 +43,6 @@ export class MercadoPagoService {
     const amount = isAnnualPlan ? 550 : 50;
     const frequency = isAnnualPlan ? 12 : 1;
     const frequencyType = 'months';
-
-    if (this.sandboxBypass) {
-      this.logger.warn('Modo sandbox do Mercado Pago ativo: checkout simulado.');
-      await this.prisma.subscription.upsert({
-        where: { workspaceId },
-        update: {
-          externalId: `sandbox-${workspaceId}`,
-          planType,
-          status: SubscriptionStatus.TRIAL,
-          trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-        },
-        create: {
-          workspaceId,
-          externalId: `sandbox-${workspaceId}`,
-          planType,
-          status: SubscriptionStatus.TRIAL,
-          trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
-        },
-      });
-      return `${this.configService.get<string>('APP_URL')}/dashboard/planos?sandbox=1`;
-    }
 
     try {
       const response = await preApproval.create({

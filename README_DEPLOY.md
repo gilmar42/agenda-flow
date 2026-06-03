@@ -70,14 +70,10 @@ docker compose -f docker-compose.hostinger.yml exec evolution_db \
   mysql -uroot -p"$DB_ROOT_PASSWORD" "$DB_NAME" -e "SHOW TABLES LIKE 'Appointment';"
 ```
 
-## 6. Produção real x Sandbox
-No `.env`:
-- Produção real:
-  - `WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=false`
-  - `MERCADO_PAGO_SANDBOX_BYPASS=false`
-- Homologação/sandbox:
-  - `WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=true`
-  - `MERCADO_PAGO_SANDBOX_BYPASS=true`
+## 6. Produção real
+No `.env`, mantenha `WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=false`.
+
+O checkout de planos sempre usa a API real do Mercado Pago. Não há bypass de assinatura simulada em produção.
 
 ## 7. Operação
 - Logs: `docker compose -f docker-compose.hostinger.yml logs -f`

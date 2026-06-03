@@ -16,7 +16,6 @@ describe('MercadoPagoService', () => {
       const values: Record<string, string> = {
         MERCADO_PAGO_ACCESS_TOKEN: 'access-token',
         APP_URL: 'https://agenda-flow.online',
-        MERCADO_PAGO_SANDBOX_BYPASS: 'false',
       };
       return values[key];
     }),
