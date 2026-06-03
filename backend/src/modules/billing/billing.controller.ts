@@ -6,6 +6,7 @@ import {
   HttpStatus,
   UseGuards,
   Req,
+  Query,
   Get,
   Headers,
   UnauthorizedException,
@@ -14,7 +15,7 @@ import { MercadoPagoService } from './mercadopago.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PlanType } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
-import { verifyHmacSha256Signature } from '../../common/security/webhook-signature.util';
+import { verifyMercadoPagoSignature } from '../../common/security/webhook-signature.util';
 
 @Controller('billing')
 export class BillingController {
@@ -59,27 +60,34 @@ export class BillingController {
   async handleWebhook(
     @Body() data: any,
     @Headers('x-webhook-token') webhookToken?: string,
-    @Headers('x-webhook-signature') webhookSignature?: string,
-    @Req() req?: any,
+    @Headers('x-signature') signature?: string,
+    @Headers('x-request-id') requestId?: string,
+    @Query('data.id') queryDataId?: string,
+    @Query('token') queryToken?: string,
   ) {
     const expectedToken = this.configService.get<string>(
       'MERCADO_PAGO_WEBHOOK_TOKEN',
     );
-    if (expectedToken && webhookToken !== expectedToken) {
+    if (
+      expectedToken &&
+      webhookToken !== expectedToken &&
+      queryToken !== expectedToken
+    ) {
       throw new UnauthorizedException('Webhook do Mercado Pago não autorizado');
     }
 
     const signatureSecret = this.configService.get<string>(
       'MERCADO_PAGO_WEBHOOK_SECRET',
     );
-    const isValidSignature = verifyHmacSha256Signature(
-      req?.rawBody,
-      webhookSignature,
-      signatureSecret,
-    );
+    const isValidSignature = verifyMercadoPagoSignature({
+      dataId: queryDataId || data?.data?.id,
+      requestId,
+      signature,
+      secret: signatureSecret,
+    });
     if (!isValidSignature) {
       throw new UnauthorizedException(
-        'Assinatura do webhook inválida. Use o formato sha256=<hash>.',
+        'Assinatura do webhook do Mercado Pago inválida.',
       );
     }
 

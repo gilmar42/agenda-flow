@@ -1,5 +1,8 @@
 import { createHmac } from 'crypto';
-import { verifyHmacSha256Signature } from './webhook-signature.util';
+import {
+  verifyHmacSha256Signature,
+  verifyMercadoPagoSignature,
+} from './webhook-signature.util';
 
 describe('verifyHmacSha256Signature', () => {
   const secret = 'test-secret';
@@ -45,3 +48,48 @@ describe('verifyHmacSha256Signature', () => {
   });
 });
 
+describe('verifyMercadoPagoSignature', () => {
+  const secret = 'test-secret';
+  const dataId = 'PREAPPROVAL123';
+  const requestId = 'request-123';
+  const timestamp = '1742505638683';
+
+  function sign(key: string): string {
+    const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
+    const hex = createHmac('sha256', key).update(manifest).digest('hex');
+    return `ts=${timestamp},v1=${hex}`;
+  }
+
+  it('accepts valid Mercado Pago x-signature format', () => {
+    expect(
+      verifyMercadoPagoSignature({
+        dataId,
+        requestId,
+        signature: sign(secret),
+        secret,
+      }),
+    ).toBe(true);
+  });
+
+  it('rejects wrong Mercado Pago signature', () => {
+    expect(
+      verifyMercadoPagoSignature({
+        dataId,
+        requestId,
+        signature: sign('other-secret'),
+        secret,
+      }),
+    ).toBe(false);
+  });
+
+  it('rejects when Mercado Pago request id is missing', () => {
+    expect(
+      verifyMercadoPagoSignature({
+        dataId,
+        requestId: undefined,
+        signature: sign(secret),
+        secret,
+      }),
+    ).toBe(false);
+  });
+});

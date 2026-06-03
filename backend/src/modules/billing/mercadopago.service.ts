@@ -42,8 +42,9 @@ export class MercadoPagoService {
   ): Promise<string> {
     const preApproval = new PreApproval(this.client);
 
-    const amount = planType === PlanType.ANNUAL ? 550 : 50;
-    const frequency = 1;
+    const isAnnualPlan = planType === PlanType.ANNUAL;
+    const amount = isAnnualPlan ? 550 : 50;
+    const frequency = isAnnualPlan ? 12 : 1;
     const frequencyType = 'months';
 
     if (this.sandboxBypass) {
@@ -70,8 +71,8 @@ export class MercadoPagoService {
     try {
       const response = await preApproval.create({
         body: {
-          back_url: `${this.configService.get<string>('APP_URL')}/dashboard/billing/success`,
-          reason: `Agenda Inteligente - Plano ${planType === PlanType.ANNUAL ? 'Anual' : 'Mensal'}`,
+          back_url: `${this.configService.get<string>('APP_URL')}/dashboard/planos?checkout=success`,
+          reason: `Agenda Inteligente - Plano ${isAnnualPlan ? 'Anual' : 'Mensal'}`,
           auto_recurring: {
             frequency,
             frequency_type: frequencyType,

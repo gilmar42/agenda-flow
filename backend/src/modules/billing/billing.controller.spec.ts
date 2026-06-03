@@ -3,12 +3,23 @@ import { createHmac } from 'crypto';
 import { BillingController } from './billing.controller';
 
 describe('BillingController webhook security', () => {
-  function signatureFor(body: Buffer, secret: string): string {
-    const hex = createHmac('sha256', secret).update(body).digest('hex');
-    return `sha256=${hex}`;
+  function signatureFor({
+    dataId,
+    requestId,
+    timestamp,
+    secret,
+  }: {
+    dataId: string;
+    requestId: string;
+    timestamp: string;
+    secret: string;
+  }): string {
+    const manifest = `id:${dataId.toLowerCase()};request-id:${requestId};ts:${timestamp};`;
+    const hex = createHmac('sha256', secret).update(manifest).digest('hex');
+    return `ts=${timestamp},v1=${hex}`;
   }
 
-  it('accepts valid token and valid sha256 signature', async () => {
+  it('accepts valid query token and valid Mercado Pago signature', async () => {
     const mpService = {
       handleWebhook: jest.fn().mockResolvedValue(undefined),
     };
@@ -26,14 +37,26 @@ describe('BillingController webhook security', () => {
     );
 
     const payload = { action: 'created', data: { id: 'abc' } };
-    const rawBody = Buffer.from(JSON.stringify(payload), 'utf8');
-    const signature = signatureFor(rawBody, 'secret-123');
+    const requestId = 'request-123';
+    const signature = signatureFor({
+      dataId: payload.data.id,
+      requestId,
+      timestamp: '1742505638683',
+      secret: 'secret-123',
+    });
 
-    await controller.handleWebhook(payload, 'token-123', signature, { rawBody });
+    await controller.handleWebhook(
+      payload,
+      undefined,
+      signature,
+      requestId,
+      payload.data.id,
+      'token-123',
+    );
     expect(mpService.handleWebhook).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects invalid signature format', async () => {
+  it('rejects invalid Mercado Pago signature format', async () => {
     const mpService = {
       handleWebhook: jest.fn().mockResolvedValue(undefined),
     };
@@ -51,13 +74,15 @@ describe('BillingController webhook security', () => {
     );
 
     const payload = { action: 'created', data: { id: 'abc' } };
-    const rawBody = Buffer.from(JSON.stringify(payload), 'utf8');
 
     await expect(
-      controller.handleWebhook(payload, 'token-123', 'invalid-signature', {
-        rawBody,
-      }),
+      controller.handleWebhook(
+        payload,
+        'token-123',
+        'invalid-signature',
+        'request-123',
+        payload.data.id,
+      ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
-
