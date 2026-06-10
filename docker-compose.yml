@@ -75,15 +75,16 @@ services:
       - EVOLUTION_WEBHOOK_TOKEN=agendaflow_webhook_token
       - EVOLUTION_WEBHOOK_SECRET=your_evolution_webhook_hmac_secret
       - JWT_SECRET=agendaflow_secret_2026
-      - MERCADO_PAGO_ACCESS_TOKEN=your_mercado_pago_token
-      - MERCADO_PAGO_WEBHOOK_TOKEN=your_mercado_pago_webhook_token
-      - MERCADO_PAGO_WEBHOOK_SECRET=your_mercado_pago_webhook_hmac_secret
+      - MERCADO_PAGO_ACCESS_TOKEN=${MERCADO_PAGO_ACCESS_TOKEN:-your_mercado_pago_token}
+      - MERCADO_PAGO_PUBLIC_KEY=${MERCADO_PAGO_PUBLIC_KEY:-}
+      - MERCADO_PAGO_WEBHOOK_TOKEN=${MERCADO_PAGO_WEBHOOK_TOKEN:-your_mercado_pago_webhook_token}
+      - MERCADO_PAGO_WEBHOOK_SECRET=${MERCADO_PAGO_WEBHOOK_SECRET:-your_mercado_pago_webhook_hmac_secret}
       - NODE_ENV=production
       - PORT=3001
       - BACKEND_URL=http://agendaflow_backend:3001/api
       - APP_URL=http://localhost:3000
       - WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=true
-      - MERCADO_PAGO_SANDBOX_BYPASS=true
+      - MERCADO_PAGO_SANDBOX_BYPASS=${MERCADO_PAGO_SANDBOX_BYPASS:-true}
     depends_on:
       - evolution_db
       - evolution_redis

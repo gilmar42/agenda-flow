@@ -31,7 +31,11 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
       });
 
       if (!res.ok) {
-        throw new Error('Erro ao gerar checkout');
+        const payload = await res.json().catch(() => null);
+        const message = Array.isArray(payload?.message)
+          ? payload.message.join(', ')
+          : payload?.message;
+        throw new Error(message || 'Erro ao gerar checkout');
       }
 
       const data = await res.json();
@@ -62,7 +66,11 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
       });
 
       if (!res.ok) {
-        throw new Error('Erro ao cancelar assinatura');
+        const payload = await res.json().catch(() => null);
+        const message = Array.isArray(payload?.message)
+          ? payload.message.join(', ')
+          : payload?.message;
+        throw new Error(message || 'Erro ao cancelar assinatura');
       }
 
       alert('Assinatura cancelada com sucesso.');
