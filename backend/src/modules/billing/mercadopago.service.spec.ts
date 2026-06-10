@@ -2,11 +2,13 @@ import { PlanType, SubscriptionStatus } from '@prisma/client';
 import { MercadoPagoService } from './mercadopago.service';
 
 const mockPreApprovalCreate = jest.fn();
+const mockPreApprovalGet = jest.fn();
 
 jest.mock('mercadopago', () => ({
   MercadoPagoConfig: jest.fn().mockImplementation((config) => config),
   PreApproval: jest.fn().mockImplementation(() => ({
     create: mockPreApprovalCreate,
+    get: mockPreApprovalGet,
   })),
 }));
 
@@ -16,6 +18,9 @@ describe('MercadoPagoService', () => {
       const values: Record<string, string> = {
         MERCADO_PAGO_ACCESS_TOKEN: 'access-token',
         APP_URL: 'https://agenda-flow.online',
+        BACKEND_URL: 'https://agenda-flow.online/api',
+        MERCADO_PAGO_WEBHOOK_TOKEN: 'webhook-token-123',
+        MERCADO_PAGO_SANDBOX_BYPASS: 'false',
       };
       return values[key];
     }),
@@ -24,6 +29,8 @@ describe('MercadoPagoService', () => {
   const prisma = {
     subscription: {
       upsert: jest.fn(),
+      findUnique: jest.fn(),
+      update: jest.fn(),
     },
   };
 
@@ -32,6 +39,10 @@ describe('MercadoPagoService', () => {
     mockPreApprovalCreate.mockResolvedValue({
       id: 'preapproval-123',
       init_point: 'https://mercadopago.test/checkout',
+    });
+    mockPreApprovalGet.mockResolvedValue({
+      id: 'preapproval-123',
+      status: 'authorized',
     });
   });
 
@@ -48,6 +59,8 @@ describe('MercadoPagoService', () => {
       body: expect.objectContaining({
         back_url:
           'https://agenda-flow.online/dashboard/planos?checkout=success',
+        notification_url:
+          'https://agenda-flow.online/api/billing/webhook?token=webhook-token-123',
         reason: 'Agenda Inteligente - Plano Mensal',
         auto_recurring: expect.objectContaining({
           frequency: 1,
@@ -87,5 +100,85 @@ describe('MercadoPagoService', () => {
         }),
       }),
     );
+  });
+
+  it('creates local trial subscription when sandbox bypass is enabled', async () => {
+    const sandboxConfigService = {
+      get: jest.fn((key: string) => {
+        const values: Record<string, string> = {
+          MERCADO_PAGO_ACCESS_TOKEN: 'your_mercado_pago_token',
+          APP_URL: 'http://localhost:3000',
+          MERCADO_PAGO_SANDBOX_BYPASS: 'true',
+        };
+        return values[key];
+      }),
+    };
+    const service = new MercadoPagoService(
+      sandboxConfigService as any,
+      prisma as any,
+    );
+
+    const url = await service.createSubscription(
+      'workspace-1',
+      PlanType.MONTHLY,
+      'payer@example.com',
+    );
+
+    expect(mockPreApprovalCreate).not.toHaveBeenCalled();
+    expect(prisma.subscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          externalId: expect.stringContaining('sandbox-workspace-1-'),
+          status: SubscriptionStatus.TRIAL,
+        }),
+      }),
+    );
+    expect(url).toBe('http://localhost:3000/dashboard/planos?checkout=sandbox');
+  });
+
+  it('rejects placeholder access token when sandbox bypass is disabled', () => {
+    const invalidConfigService = {
+      get: jest.fn((key: string) => {
+        const values: Record<string, string> = {
+          MERCADO_PAGO_ACCESS_TOKEN: 'your_mercado_pago_token',
+          APP_URL: 'https://agenda-flow.online',
+          MERCADO_PAGO_SANDBOX_BYPASS: 'false',
+        };
+        return values[key];
+      }),
+    };
+
+    expect(
+      () => new MercadoPagoService(invalidConfigService as any, prisma as any),
+    ).toThrow('MERCADO_PAGO_ACCESS_TOKEN válido');
+  });
+
+  it('rejects invalid plan types before creating a preapproval', async () => {
+    const service = new MercadoPagoService(configService as any, prisma as any);
+
+    await expect(
+      service.createSubscription(
+        'workspace-1',
+        'INVALID' as PlanType,
+        'payer@example.com',
+      ),
+    ).rejects.toThrow('Plano inválido');
+    expect(mockPreApprovalCreate).not.toHaveBeenCalled();
+  });
+
+  it('activates subscription from Mercado Pago subscription_preapproval webhook', async () => {
+    const service = new MercadoPagoService(configService as any, prisma as any);
+
+    await service.handleWebhook({
+      action: 'subscription_preapproval.updated',
+      type: 'subscription_preapproval',
+      data: { id: 'preapproval-123' },
+    });
+
+    expect(mockPreApprovalGet).toHaveBeenCalledWith({ id: 'preapproval-123' });
+    expect(prisma.subscription.update).toHaveBeenCalledWith({
+      where: { externalId: 'preapproval-123' },
+      data: { status: SubscriptionStatus.ACTIVE },
+    });
   });
 });

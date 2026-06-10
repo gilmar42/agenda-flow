@@ -13,6 +13,11 @@ import { PlanType, SubscriptionStatus } from '@prisma/client';
 export class MercadoPagoService {
   private readonly client: MercadoPagoConfig;
   private readonly logger = new Logger(MercadoPagoService.name);
+  private readonly accessToken: string;
+  private readonly appUrl: string;
+  private readonly backendUrl: string;
+  private readonly webhookToken?: string;
+  private readonly sandboxBypass: boolean;
 
   constructor(
     private configService: ConfigService,
@@ -22,14 +27,40 @@ export class MercadoPagoService {
       'MERCADO_PAGO_ACCESS_TOKEN',
     );
     const appUrl = this.configService.get<string>('APP_URL');
-    if (!accessToken || !appUrl) {
+    const backendUrl = this.configService.get<string>('BACKEND_URL');
+    this.webhookToken = this.configService.get<string>(
+      'MERCADO_PAGO_WEBHOOK_TOKEN',
+    );
+    this.sandboxBypass =
+      this.configService.get<string>('MERCADO_PAGO_SANDBOX_BYPASS') === 'true';
+
+    if (!appUrl) {
       throw new Error(
-        'Configuração obrigatória ausente para Billing: MERCADO_PAGO_ACCESS_TOKEN e APP_URL.',
+        'Configuração obrigatória ausente para Billing: APP_URL.',
       );
     }
+    this.appUrl = appUrl;
+    this.backendUrl = backendUrl || `${appUrl}/api`;
+    this.accessToken = accessToken || '';
+
+    if (!this.sandboxBypass && this.isInvalidAccessToken(this.accessToken)) {
+      throw new Error(
+        'Configuração obrigatória ausente para Billing: MERCADO_PAGO_ACCESS_TOKEN válido.',
+      );
+    }
+
     this.client = new MercadoPagoConfig({
-      accessToken,
+      accessToken: this.accessToken,
     });
+  }
+
+  private isInvalidAccessToken(accessToken: string): boolean {
+    const token = accessToken.trim();
+    return (
+      !token ||
+      token.includes('your_mercado_pago') ||
+      token === 'TEST-your_mercado_pago_access_token'
+    );
   }
 
   async createSubscription(
@@ -37,17 +68,36 @@ export class MercadoPagoService {
     planType: PlanType,
     payerEmail: string,
   ): Promise<string> {
+    if (![PlanType.MONTHLY, PlanType.ANNUAL].includes(planType)) {
+      throw new BadRequestException('Plano inválido para assinatura.');
+    }
+
+    if (this.sandboxBypass) {
+      return this.createSandboxSubscription(workspaceId, planType, payerEmail);
+    }
+
+    if (this.isInvalidAccessToken(this.accessToken)) {
+      throw new ServiceUnavailableException(
+        'Mercado Pago não autenticado. Configure MERCADO_PAGO_ACCESS_TOKEN com uma credencial válida.',
+      );
+    }
+
     const preApproval = new PreApproval(this.client);
 
     const isAnnualPlan = planType === PlanType.ANNUAL;
     const amount = isAnnualPlan ? 550 : 50;
     const frequency = isAnnualPlan ? 12 : 1;
     const frequencyType = 'months';
+    const notificationUrl = new URL(`${this.backendUrl}/billing/webhook`);
+    if (this.webhookToken) {
+      notificationUrl.searchParams.set('token', this.webhookToken);
+    }
 
     try {
       const response = await preApproval.create({
         body: {
           back_url: `${this.configService.get<string>('APP_URL')}/dashboard/planos?checkout=success`,
+          notification_url: notificationUrl.toString(),
           reason: `Agenda Inteligente - Plano ${isAnnualPlan ? 'Anual' : 'Mensal'}`,
           auto_recurring: {
             frequency,
@@ -61,7 +111,7 @@ export class MercadoPagoService {
           } as any,
           payer_email: payerEmail,
           status: 'pending',
-        },
+        } as any,
       });
 
       await this.prisma.subscription.upsert({
@@ -100,10 +150,45 @@ export class MercadoPagoService {
     }
   }
 
-  async handleWebhook(data: any): Promise<void> {
-    const { action, data: eventData } = data;
+  private async createSandboxSubscription(
+    workspaceId: string,
+    planType: PlanType,
+    payerEmail: string,
+  ): Promise<string> {
+    const externalId = `sandbox-${workspaceId}-${Date.now()}`;
+    await this.prisma.subscription.upsert({
+      where: { workspaceId },
+      update: {
+        externalId,
+        planType,
+        status: SubscriptionStatus.TRIAL,
+        trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      },
+      create: {
+        workspaceId,
+        externalId,
+        planType,
+        status: SubscriptionStatus.TRIAL,
+        trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+      },
+    });
 
-    if (action === 'created' || action === 'updated') {
+    this.logger.warn(
+      `Mercado Pago sandbox bypass ativo. Checkout simulado para ${payerEmail}.`,
+    );
+    return `${this.appUrl}/dashboard/planos?checkout=sandbox`;
+  }
+
+  async handleWebhook(data: any): Promise<void> {
+    const { action, type, data: eventData } = data;
+    const isPreapprovalEvent =
+      type === 'subscription_preapproval' ||
+      action === 'created' ||
+      action === 'updated' ||
+      action === 'subscription_preapproval.created' ||
+      action === 'subscription_preapproval.updated';
+
+    if (isPreapprovalEvent && eventData?.id) {
       const preApproval = new PreApproval(this.client);
       const subscription = await preApproval.get({ id: eventData.id });
 
