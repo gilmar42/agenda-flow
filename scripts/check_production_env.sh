@@ -59,8 +59,14 @@ case "$WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED" in
 esac
 
 case "$MERCADO_PAGO_SANDBOX_BYPASS" in
-  true|false) ;;
+  false) ;;
+  true) fail "MERCADO_PAGO_SANDBOX_BYPASS deve ser false em producao." ;;
   *) fail "MERCADO_PAGO_SANDBOX_BYPASS deve ser true ou false." ;;
+esac
+
+case "$MERCADO_PAGO_ACCESS_TOKEN" in
+  APP_USR-*) ;;
+  *) fail "MERCADO_PAGO_ACCESS_TOKEN deve ser uma credencial produtiva APP_USR em producao." ;;
 esac
 
 case "$DATABASE_URL" in

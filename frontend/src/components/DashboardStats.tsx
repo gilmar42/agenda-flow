@@ -8,7 +8,7 @@ import {
   XCircle,
   TrendingUp
 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 
 interface StatsData {
   total: number;
@@ -24,14 +24,8 @@ export default function DashboardStats() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const token = localStorage.getItem('access_token');
-        const res = await fetch(`${apiUrl}/dashboard/stats`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setStats(data);
-        }
+        const data = await apiJson<StatsData>('/dashboard/stats');
+        setStats(data);
       } catch (err) {
         console.error('Erro ao buscar stats', err);
       } finally {

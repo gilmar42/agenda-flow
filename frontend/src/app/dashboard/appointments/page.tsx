@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Search, Plus, Filter, Clock, AlertCircle, Loader2 } from 'lucide-react';
 import { formatStatus, formatRisk } from '@/hooks/useFormat';
 import AppointmentModal from '@/components/AppointmentModal';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 
 interface Appointment {
   id: string;
@@ -26,13 +26,7 @@ export default function AppointmentsPage() {
   const fetchAppointments = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('access_token');
-      const response = await fetch(`${apiUrl}/appointments`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!response.ok) throw new Error('Falha ao carregar agendamentos');
-      const data = await response.json();
+      const data = await apiJson<Appointment[]>('/appointments');
       setAppointments(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro desconhecido');

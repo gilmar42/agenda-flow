@@ -13,7 +13,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiFetch, apiJson } from '@/lib/api-client';
 
 interface Client {
   id: string;
@@ -55,25 +55,14 @@ export default function AutoSchedulingPage() {
     notes: '',
   });
 
-  const headers = () => ({
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${localStorage.getItem('access_token')}`,
-  });
-
   const fetchData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const [rulesRes, clientsRes] = await Promise.all([
-        fetch(`${apiUrl}/auto-scheduling`, { headers: headers() }),
-        fetch(`${apiUrl}/clients`, { headers: headers() }),
+      const [rulesData, clientsData] = await Promise.all([
+        apiJson<AutoSchedulingRule[]>('/auto-scheduling'),
+        apiJson<Client[]>('/clients'),
       ]);
-
-      if (!rulesRes.ok) throw new Error('Falha ao carregar regras automáticas');
-      if (!clientsRes.ok) throw new Error('Falha ao carregar clientes');
-
-      const rulesData = (await rulesRes.json()) as AutoSchedulingRule[];
-      const clientsData = (await clientsRes.json()) as Client[];
       setRules(rulesData);
       setClients(clientsData);
       setFormData((current) => ({
@@ -106,9 +95,8 @@ export default function AutoSchedulingPage() {
     try {
       setSaving(true);
       setError(null);
-      const res = await fetch(`${apiUrl}/auto-scheduling`, {
+      await apiFetch('/auto-scheduling', {
         method: 'POST',
-        headers: headers(),
         body: JSON.stringify({
           clientId: formData.clientId,
           frequencyDays: Number(formData.frequencyDays),
@@ -121,7 +109,6 @@ export default function AutoSchedulingPage() {
         }),
       });
 
-      if (!res.ok) throw new Error('Falha ao salvar regra automática');
       await fetchData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar regra');
@@ -131,9 +118,8 @@ export default function AutoSchedulingPage() {
   };
 
   const toggleRule = async (rule: AutoSchedulingRule) => {
-    const res = await fetch(`${apiUrl}/auto-scheduling/${rule.id}/active`, {
+    const res = await apiFetch(`/auto-scheduling/${rule.id}/active`, {
       method: 'PATCH',
-      headers: headers(),
       body: JSON.stringify({ active: !rule.active }),
     });
     if (res.ok) await fetchData();
@@ -141,9 +127,8 @@ export default function AutoSchedulingPage() {
 
   const removeRule = async (rule: AutoSchedulingRule) => {
     if (!confirm(`Remover auto agenda de ${rule.client.name}?`)) return;
-    const res = await fetch(`${apiUrl}/auto-scheduling/${rule.id}`, {
+    const res = await apiFetch(`/auto-scheduling/${rule.id}`, {
       method: 'DELETE',
-      headers: headers(),
     });
     if (res.ok) await fetchData();
   };
@@ -152,11 +137,9 @@ export default function AutoSchedulingPage() {
     try {
       setRunning(true);
       setError(null);
-      const res = await fetch(`${apiUrl}/auto-scheduling/run-due`, {
+      await apiFetch('/auto-scheduling/run-due', {
         method: 'POST',
-        headers: headers(),
       });
-      if (!res.ok) throw new Error('Falha ao processar regras vencidas');
       await fetchData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao processar regras');

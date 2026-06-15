@@ -31,6 +31,7 @@ describe('MercadoPagoService', () => {
       upsert: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
     },
   };
 
@@ -44,6 +45,7 @@ describe('MercadoPagoService', () => {
       id: 'preapproval-123',
       status: 'authorized',
     });
+    prisma.subscription.updateMany.mockResolvedValue({ count: 1 });
   });
 
   it('creates monthly subscriptions with a monthly recurring amount', async () => {
@@ -176,9 +178,74 @@ describe('MercadoPagoService', () => {
     });
 
     expect(mockPreApprovalGet).toHaveBeenCalledWith({ id: 'preapproval-123' });
-    expect(prisma.subscription.update).toHaveBeenCalledWith({
+    expect(prisma.subscription.updateMany).toHaveBeenCalledWith({
       where: { externalId: 'preapproval-123' },
       data: { status: SubscriptionStatus.ACTIVE },
     });
+  });
+
+  it('rejects sandbox bypass in production', () => {
+    const productionConfigService = {
+      get: jest.fn((key: string) => {
+        const values: Record<string, string> = {
+          NODE_ENV: 'production',
+          MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-prod-token',
+          APP_URL: 'https://agenda-flow.online',
+          BACKEND_URL: 'https://agenda-flow.online/api',
+          MERCADO_PAGO_WEBHOOK_TOKEN: 'webhook-token-123',
+          MERCADO_PAGO_WEBHOOK_SECRET: 'webhook-secret-123',
+          MERCADO_PAGO_SANDBOX_BYPASS: 'true',
+        };
+        return values[key];
+      }),
+    };
+
+    expect(
+      () =>
+        new MercadoPagoService(productionConfigService as any, prisma as any),
+    ).toThrow('MERCADO_PAGO_SANDBOX_BYPASS deve ser false');
+  });
+
+  it('rejects test credentials in production', () => {
+    const productionConfigService = {
+      get: jest.fn((key: string) => {
+        const values: Record<string, string> = {
+          NODE_ENV: 'production',
+          MERCADO_PAGO_ACCESS_TOKEN: 'TEST-prod-token',
+          APP_URL: 'https://agenda-flow.online',
+          BACKEND_URL: 'https://agenda-flow.online/api',
+          MERCADO_PAGO_WEBHOOK_TOKEN: 'webhook-token-123',
+          MERCADO_PAGO_WEBHOOK_SECRET: 'webhook-secret-123',
+          MERCADO_PAGO_SANDBOX_BYPASS: 'false',
+        };
+        return values[key];
+      }),
+    };
+
+    expect(
+      () =>
+        new MercadoPagoService(productionConfigService as any, prisma as any),
+    ).toThrow('credencial produtiva APP_USR');
+  });
+
+  it('rejects unsigned webhook configuration in production', () => {
+    const productionConfigService = {
+      get: jest.fn((key: string) => {
+        const values: Record<string, string> = {
+          NODE_ENV: 'production',
+          MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-prod-token',
+          APP_URL: 'https://agenda-flow.online',
+          BACKEND_URL: 'https://agenda-flow.online/api',
+          MERCADO_PAGO_WEBHOOK_TOKEN: 'webhook-token-123',
+          MERCADO_PAGO_SANDBOX_BYPASS: 'false',
+        };
+        return values[key];
+      }),
+    };
+
+    expect(
+      () =>
+        new MercadoPagoService(productionConfigService as any, prisma as any),
+    ).toThrow('MERCADO_PAGO_WEBHOOK_SECRET é obrigatório');
   });
 });

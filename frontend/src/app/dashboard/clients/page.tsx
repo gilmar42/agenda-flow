@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Mail, Phone, Plus, Search, Filter, Loader2, AlertCircle, X } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson, apiFetch } from '@/lib/api-client';
 
 interface Client {
   id: string;
@@ -26,13 +26,7 @@ export default function ClientsPage() {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`${apiUrl}/clients`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (!res.ok) throw new Error('Falha ao carregar clientes');
-      setClients(await res.json());
+      setClients(await apiJson<Client[]>('/clients'));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao carregar clientes');
     } finally {
@@ -59,13 +53,8 @@ export default function ClientsPage() {
     try {
       setSaving(true);
       setError(null);
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`${apiUrl}/clients`, {
+      await apiFetch('/clients', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({
           name: formData.name,
           phone: formData.phone.replace(/\D/g, ''),
@@ -73,7 +62,6 @@ export default function ClientsPage() {
         }),
       });
 
-      if (!res.ok) throw new Error('Falha ao cadastrar cliente');
       setFormData({ name: '', email: '', phone: '' });
       setIsModalOpen(false);
       await fetchClients();

@@ -15,7 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiFetch, apiJson } from '@/lib/api-client';
 
 export default function AgentsPage() {
   const [loading, setLoading] = useState(true);
@@ -39,29 +39,19 @@ export default function AgentsPage() {
   useEffect(() => {
     async function init() {
       try {
-        const token = localStorage.getItem('access_token');
-        const headers = { Authorization: `Bearer ${token}` };
-
-        const [agentRes, baseRes] = await Promise.all([
-          fetch(`${apiUrl}/ai/agent`, { headers }),
-          fetch(`${apiUrl}/ai/agent/base-training`, { headers }),
+        const [agentData, baseData] = await Promise.all([
+          apiJson<{ name?: string; customInstructions?: string; isActive?: boolean }>('/ai/agent'),
+          apiJson<{ baseTraining?: string }>('/ai/agent/base-training'),
         ]);
 
-        if (agentRes.ok) {
-          const data = await agentRes.json();
-          setAgent({
-            name: data.name || '',
-            customInstructions: data.customInstructions || '',
-            isActive: data.isActive ?? true,
-          });
-        }
-
-        if (baseRes.ok) {
-          const data = await baseRes.json();
-          setBaseTraining(data.baseTraining || '');
-        }
+        setAgent({
+          name: agentData.name || '',
+          customInstructions: agentData.customInstructions || '',
+          isActive: agentData.isActive ?? true,
+        });
+        setBaseTraining(baseData.baseTraining || '');
       } catch (err) {
-        console.error('Erro ao carregar agente:', err);
+        showToast('error', err instanceof Error ? err.message : 'Erro ao carregar agente.');
       } finally {
         setLoading(false);
       }
@@ -73,22 +63,13 @@ export default function AgentsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`${apiUrl}/ai/agent`, {
+      await apiFetch('/ai/agent', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify(agent),
       });
-      if (res.ok) {
-        showToast('success', 'Treinamento salvo com sucesso!');
-      } else {
-        showToast('error', 'Erro ao salvar. Tente novamente.');
-      }
-    } catch {
-      showToast('error', 'Erro de conexão. Verifique o servidor.');
+      showToast('success', 'Treinamento salvo com sucesso!');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro de conexão. Verifique o servidor.');
     } finally {
       setSaving(false);
     }
@@ -98,19 +79,13 @@ export default function AgentsPage() {
     if (!confirm('Isso vai remover todas as instruções adicionais e manter apenas o treinamento base. Confirma?')) return;
     setRetraining(true);
     try {
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`${apiUrl}/ai/agent/retrain`, {
+      await apiFetch('/ai/agent/retrain', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        setAgent(prev => ({ ...prev, customInstructions: '' }));
-        showToast('success', 'Agente retreinado! Instruções adicionais removidas.');
-      } else {
-        showToast('error', 'Erro ao retreinar. Tente novamente.');
-      }
-    } catch {
-      showToast('error', 'Erro de conexão.');
+      setAgent(prev => ({ ...prev, customInstructions: '' }));
+      showToast('success', 'Agente retreinado! Instruções adicionais removidas.');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Erro de conexão.');
     } finally {
       setRetraining(false);
     }

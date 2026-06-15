@@ -19,7 +19,7 @@ No `.env`, preencha principalmente:
 - `CERTBOT_EMAIL`: e-mail para emissão do certificado Let's Encrypt
 - `NEXT_BUILD_ID`: um identificador único por deploy, ex: data/hora ou hash do commit
 - `DB_ROOT_PASSWORD`, `DB_PASSWORD`, `JWT_SECRET`, `EVOLUTION_API_TOKEN`, `EVOLUTION_WEBHOOK_TOKEN`, `EVOLUTION_WEBHOOK_SECRET`
-- `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`
+- `MERCADO_PAGO_ACCESS_TOKEN` produtivo iniciado por `APP_USR-`, `MERCADO_PAGO_WEBHOOK_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET`
 
 Antes de subir, aponte o DNS do domínio para o IP da VPS Hostinger:
 - registro `A` para `agenda-flow.online`
@@ -74,6 +74,14 @@ docker compose -f docker-compose.hostinger.yml exec evolution_db \
 No `.env`, mantenha `WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=false`.
 
 O checkout de planos sempre usa a API real do Mercado Pago. Não há bypass de assinatura simulada em produção.
+
+Para Mercado Pago em produção:
+- `MERCADO_PAGO_SANDBOX_BYPASS=false`
+- `MERCADO_PAGO_ACCESS_TOKEN` deve ser credencial produtiva `APP_USR-...`
+- `APP_URL` deve ser `https://SEU_DOMINIO`
+- `BACKEND_URL` deve ser `https://SEU_DOMINIO/api`
+- Webhook no painel: `https://SEU_DOMINIO/api/billing/webhook?token=SEU_MERCADO_PAGO_WEBHOOK_TOKEN`
+- Configure a assinatura secreta do webhook no painel e copie o mesmo valor para `MERCADO_PAGO_WEBHOOK_SECRET`
 
 ## 7. Operação
 - Logs: `docker compose -f docker-compose.hostinger.yml logs -f`

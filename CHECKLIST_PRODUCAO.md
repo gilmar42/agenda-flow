@@ -8,7 +8,10 @@
 - [ ] Validar `https://agenda-flow.online/api/health`
 - [ ] Configurar webhook da Evolution API no startup do backend
 - [ ] Configurar webhook do Mercado Pago:
-  `https://agenda-flow.online/api/billing/webhook`
+  `https://agenda-flow.online/api/billing/webhook?token=SEU_MERCADO_PAGO_WEBHOOK_TOKEN`
+- [ ] Configurar assinatura secreta do webhook Mercado Pago igual a `MERCADO_PAGO_WEBHOOK_SECRET`
+- [ ] Usar token produtivo Mercado Pago `APP_USR-...`
+- [ ] Garantir `MERCADO_PAGO_SANDBOX_BYPASS=false`
 
 ## Seguranca
 - [x] `JWT_SECRET` forte

@@ -12,7 +12,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 
 interface ConversationMessage {
   id: string;
@@ -48,13 +48,7 @@ export default function MessagesPage() {
       try {
         setLoading(true);
         setError(null);
-        const token = localStorage.getItem('access_token');
-        const res = await fetch(`${apiUrl}/messages/conversations`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (!res.ok) throw new Error('Falha ao carregar conversas');
-        const data = (await res.json()) as Conversation[];
+        const data = await apiJson<Conversation[]>('/messages/conversations');
         setConversations(data);
         setSelectedId((current) => current || data[0]?.id || null);
       } catch (err) {

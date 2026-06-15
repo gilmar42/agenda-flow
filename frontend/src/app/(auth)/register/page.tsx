@@ -133,7 +133,7 @@ export default function RegisterPage() {
             <>
               <div className="mb-12 lg:text-left text-center">
                 <h2 className="text-5xl font-black text-white tracking-tighter uppercase italic leading-none">Começar Grátis</h2>
-                <p className="text-white/40 text-[10px] mt-4 font-black uppercase tracking-[0.3em]">Experimente 10 dias sem limites.</p>
+                <p className="text-white/40 text-[10px] mt-4 font-black uppercase tracking-[0.3em]">Experimente 5 dias sem limites.</p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">

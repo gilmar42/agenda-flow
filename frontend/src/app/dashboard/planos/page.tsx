@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import PricingBanner from '@/components/PricingBanner';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 
 export default function PlanosPage() {
   const [currentPlanStatus, setCurrentPlanStatus] = useState<string | undefined>(undefined);
@@ -11,19 +11,8 @@ export default function PlanosPage() {
   useEffect(() => {
     const fetchStatus = async () => {
       try {
-        const token = localStorage.getItem('access_token');
-        if (!token) return;
-
-        const res = await fetch(`${apiUrl}/billing/status`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setCurrentPlanStatus(data.status);
-        }
+        const data = await apiJson<{ status?: string | null }>('/billing/status');
+        setCurrentPlanStatus(data.status || undefined);
       } catch (err) {
         console.error('Erro ao buscar status do plano', err);
       } finally {

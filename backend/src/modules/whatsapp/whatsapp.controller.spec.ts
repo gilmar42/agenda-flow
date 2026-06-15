@@ -65,4 +65,3 @@ describe('WhatsappController webhook security', () => {
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
-

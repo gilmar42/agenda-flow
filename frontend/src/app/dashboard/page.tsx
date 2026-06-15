@@ -10,7 +10,7 @@ import {
   Bot
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 import Link from 'next/link';
 
 interface Appointment {
@@ -36,14 +36,8 @@ export default function DashboardPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('access_token');
-      const res = await fetch(`${apiUrl}/appointments`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAppointments(data);
-      }
+      const data = await apiJson<Appointment[]>('/appointments');
+      setAppointments(data);
     } catch (err) {
       console.error('Erro ao carregar agendamentos:', err);
     } finally {

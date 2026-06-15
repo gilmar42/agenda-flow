@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { X, Calendar, Clock, User, Phone, Loader2, CheckCircle2 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiFetch } from '@/lib/api-client';
 
 interface AppointmentModalProps {
   isOpen: boolean;
@@ -26,17 +26,11 @@ export default function AppointmentModal({ isOpen, onClose, onSuccess }: Appoint
     e.preventDefault();
     setLoading(true);
     try {
-      const token = localStorage.getItem('access_token');
-      
       const startTime = new Date(`${formData.date}T${formData.time}:00`);
       const endTime = new Date(startTime.getTime() + 60 * 60 * 1000); // 1h depois
 
-      const res = await fetch(`${apiUrl}/appointments`, {
+      await apiFetch('/appointments', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
         body: JSON.stringify({
           clientName: formData.clientName,
           clientPhone: formData.clientPhone,
@@ -45,16 +39,14 @@ export default function AppointmentModal({ isOpen, onClose, onSuccess }: Appoint
         })
       });
 
-      if (!res.ok) throw new Error('Erro ao criar agendamento');
-      
       setSuccess(true);
       setTimeout(() => {
         setSuccess(false);
         onSuccess();
         onClose();
       }, 2000);
-    } catch {
-      alert('Falha ao criar agendamento. Verifique os dados.');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Falha ao criar agendamento. Verifique os dados.');
     } finally {
       setLoading(false);
     }

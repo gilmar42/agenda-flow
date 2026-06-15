@@ -9,6 +9,20 @@ import { MercadoPagoConfig, PreApproval } from 'mercadopago';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PlanType, SubscriptionStatus } from '@prisma/client';
 
+interface MercadoPagoPreApprovalResponse {
+  id?: string;
+  init_point?: string;
+  status?: string;
+}
+
+interface MercadoPagoWebhookPayload {
+  action?: string;
+  type?: string;
+  data?: {
+    id?: string;
+  };
+}
+
 @Injectable()
 export class MercadoPagoService {
   private readonly client: MercadoPagoConfig;
@@ -18,6 +32,7 @@ export class MercadoPagoService {
   private readonly backendUrl: string;
   private readonly webhookToken?: string;
   private readonly sandboxBypass: boolean;
+  private readonly isProduction: boolean;
 
   constructor(
     private configService: ConfigService,
@@ -31,6 +46,11 @@ export class MercadoPagoService {
     this.webhookToken = this.configService.get<string>(
       'MERCADO_PAGO_WEBHOOK_TOKEN',
     );
+    const webhookSecret = this.configService.get<string>(
+      'MERCADO_PAGO_WEBHOOK_SECRET',
+    );
+    this.isProduction =
+      this.configService.get<string>('NODE_ENV') === 'production';
     this.sandboxBypass =
       this.configService.get<string>('MERCADO_PAGO_SANDBOX_BYPASS') === 'true';
 
@@ -42,6 +62,16 @@ export class MercadoPagoService {
     this.appUrl = appUrl;
     this.backendUrl = backendUrl || `${appUrl}/api`;
     this.accessToken = accessToken || '';
+
+    if (this.isProduction) {
+      this.validateProductionConfig({
+        appUrl: this.appUrl,
+        backendUrl: this.backendUrl,
+        accessToken: this.accessToken,
+        webhookToken: this.webhookToken,
+        webhookSecret,
+      });
+    }
 
     if (!this.sandboxBypass && this.isInvalidAccessToken(this.accessToken)) {
       throw new Error(
@@ -61,6 +91,50 @@ export class MercadoPagoService {
       token.includes('your_mercado_pago') ||
       token === 'TEST-your_mercado_pago_access_token'
     );
+  }
+
+  private validateProductionConfig({
+    appUrl,
+    backendUrl,
+    accessToken,
+    webhookToken,
+    webhookSecret,
+  }: {
+    appUrl: string;
+    backendUrl: string;
+    accessToken: string;
+    webhookToken?: string;
+    webhookSecret?: string;
+  }) {
+    if (this.sandboxBypass) {
+      throw new Error(
+        'MERCADO_PAGO_SANDBOX_BYPASS deve ser false em produção.',
+      );
+    }
+
+    if (!accessToken.trim().startsWith('APP_USR-')) {
+      throw new Error(
+        'MERCADO_PAGO_ACCESS_TOKEN deve ser uma credencial produtiva APP_USR em produção.',
+      );
+    }
+
+    if (!webhookToken?.trim()) {
+      throw new Error('MERCADO_PAGO_WEBHOOK_TOKEN é obrigatório em produção.');
+    }
+
+    if (!webhookSecret?.trim()) {
+      throw new Error('MERCADO_PAGO_WEBHOOK_SECRET é obrigatório em produção.');
+    }
+
+    for (const [name, value] of [
+      ['APP_URL', appUrl],
+      ['BACKEND_URL', backendUrl],
+    ] as const) {
+      const url = new URL(value);
+      if (url.protocol !== 'https:') {
+        throw new Error(`${name} deve usar HTTPS em produção.`);
+      }
+    }
   }
 
   async createSubscription(
@@ -94,25 +168,37 @@ export class MercadoPagoService {
     }
 
     try {
-      const response = await preApproval.create({
+      const checkoutPayload = {
+        back_url: `${this.appUrl}/dashboard/planos?checkout=success`,
+        notification_url: notificationUrl.toString(),
+        reason: `Agenda Inteligente - Plano ${isAnnualPlan ? 'Anual' : 'Mensal'}`,
+        external_reference: workspaceId,
+        auto_recurring: {
+          frequency,
+          frequency_type: frequencyType,
+          transaction_amount: amount,
+          currency_id: 'BRL',
+          free_trial: {
+            frequency: 5,
+            frequency_type: 'days',
+          },
+        },
+        payer_email: payerEmail,
+        status: 'pending',
+      };
+
+      const response = (await preApproval.create({
+        // The SDK type lags behind the API and does not include free_trial.
         body: {
-          back_url: `${this.configService.get<string>('APP_URL')}/dashboard/planos?checkout=success`,
-          notification_url: notificationUrl.toString(),
-          reason: `Agenda Inteligente - Plano ${isAnnualPlan ? 'Anual' : 'Mensal'}`,
-          auto_recurring: {
-            frequency,
-            frequency_type: frequencyType,
-            transaction_amount: amount,
-            currency_id: 'BRL',
-            free_trial: {
-              frequency: 5,
-              frequency_type: 'days',
-            },
-          } as any,
-          payer_email: payerEmail,
-          status: 'pending',
-        } as any,
-      });
+          ...(checkoutPayload as Record<string, unknown>),
+        },
+      })) as MercadoPagoPreApprovalResponse;
+
+      if (!response.id || !response.init_point) {
+        throw new BadRequestException(
+          'Mercado Pago não retornou os dados do checkout.',
+        );
+      }
 
       await this.prisma.subscription.upsert({
         where: { workspaceId },
@@ -124,21 +210,17 @@ export class MercadoPagoService {
         },
         create: {
           workspaceId,
-          externalId: response.id!,
+          externalId: response.id,
           planType,
           status: SubscriptionStatus.TRIAL,
           trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
         },
       });
 
-      return response.init_point!;
-    } catch (error: any) {
-      const status = error?.status ?? error?.cause?.status;
-      const message =
-        (error?.message as string) || 'Falha desconhecida no Mercado Pago.';
-      this.logger.error(
-        `Erro ao criar assinatura no Mercado Pago: ${message}`,
-      );
+      return response.init_point;
+    } catch (error: unknown) {
+      const { status, message } = this.extractMercadoPagoError(error);
+      this.logger.error(`Erro ao criar assinatura no Mercado Pago: ${message}`);
       if (status === 401 || status === 403) {
         throw new ServiceUnavailableException(
           'Integração Mercado Pago não autorizada. Verifique o token de acesso.',
@@ -148,6 +230,33 @@ export class MercadoPagoService {
         `Não foi possível iniciar o checkout no Mercado Pago: ${message}`,
       );
     }
+  }
+
+  private extractMercadoPagoError(error: unknown) {
+    if (!error || typeof error !== 'object') {
+      return {
+        status: undefined,
+        message: 'Falha desconhecida no Mercado Pago.',
+      };
+    }
+
+    const payload = error as {
+      status?: unknown;
+      cause?: { status?: unknown };
+      message?: unknown;
+    };
+    const status =
+      typeof payload.status === 'number'
+        ? payload.status
+        : typeof payload.cause?.status === 'number'
+          ? payload.cause.status
+          : undefined;
+    const message =
+      typeof payload.message === 'string'
+        ? payload.message
+        : 'Falha desconhecida no Mercado Pago.';
+
+    return { status, message };
   }
 
   private async createSandboxSubscription(
@@ -179,8 +288,11 @@ export class MercadoPagoService {
     return `${this.appUrl}/dashboard/planos?checkout=sandbox`;
   }
 
-  async handleWebhook(data: any): Promise<void> {
-    const { action, type, data: eventData } = data;
+  async handleWebhook(data: unknown): Promise<void> {
+    if (!data || typeof data !== 'object') return;
+
+    const payload = data as MercadoPagoWebhookPayload;
+    const { action, type, data: eventData } = payload;
     const isPreapprovalEvent =
       type === 'subscription_preapproval' ||
       action === 'created' ||
@@ -190,15 +302,49 @@ export class MercadoPagoService {
 
     if (isPreapprovalEvent && eventData?.id) {
       const preApproval = new PreApproval(this.client);
-      const subscription = await preApproval.get({ id: eventData.id });
+      const subscription = (await preApproval.get({
+        id: eventData.id,
+      })) as MercadoPagoPreApprovalResponse;
+      const status = this.mapMercadoPagoStatus(subscription.status);
 
-      if (subscription.status === 'authorized') {
-        await this.prisma.subscription.update({
+      if (status && subscription.id) {
+        const result = await this.prisma.subscription.updateMany({
           where: { externalId: subscription.id },
-          data: { status: SubscriptionStatus.ACTIVE },
+          data: { status },
         });
-        this.logger.log(`Assinatura ${subscription.id as string} ativada.`);
+
+        if (result.count === 0) {
+          this.logger.warn(
+            `Webhook Mercado Pago recebido para assinatura desconhecida: ${subscription.id}.`,
+          );
+          return;
+        }
+
+        this.logger.log(
+          `Assinatura ${subscription.id} sincronizada como ${status}.`,
+        );
       }
+    }
+  }
+
+  private mapMercadoPagoStatus(
+    status?: string,
+  ): SubscriptionStatus | undefined {
+    switch (status) {
+      case 'authorized':
+        return SubscriptionStatus.ACTIVE;
+      case 'pending':
+        return SubscriptionStatus.TRIAL;
+      case 'paused':
+        return SubscriptionStatus.PAST_DUE;
+      case 'cancelled':
+        return SubscriptionStatus.CANCELLED;
+      case 'rejected':
+      case 'expired':
+        return SubscriptionStatus.EXPIRED;
+      default:
+        this.logger.warn(`Status Mercado Pago ignorado: ${status || 'vazio'}.`);
+        return undefined;
     }
   }
 
@@ -223,10 +369,14 @@ export class MercadoPagoService {
         data: { status: SubscriptionStatus.CANCELLED },
       });
 
-      this.logger.log(`Assinatura ${subscription.externalId} cancelada para o workspace ${workspaceId}.`);
+      this.logger.log(
+        `Assinatura ${subscription.externalId} cancelada para o workspace ${workspaceId}.`,
+      );
       return true;
-    } catch (error: any) {
-      this.logger.error(`Erro ao cancelar assinatura: ${error.message as string}`);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Falha desconhecida.';
+      this.logger.error(`Erro ao cancelar assinatura: ${message}`);
       throw error;
     }
   }

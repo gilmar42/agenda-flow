@@ -14,6 +14,8 @@
 - [x] `DOMAIN=agenda-flow.online`
 - [ ] Preencher `CERTBOT_EMAIL` antes de emitir SSL
 - [ ] Conferir/rotacionar tokens reais de OpenAI e Mercado Pago no painel dos provedores
+- [ ] Usar `MERCADO_PAGO_ACCESS_TOKEN` produtivo iniciado por `APP_USR-`
+- [ ] Manter `MERCADO_PAGO_SANDBOX_BYPASS=false`
 
 ## Deploy
 - [x] Script principal: `scripts/deploy_hostinger.sh`
@@ -29,4 +31,5 @@
 - [ ] `https://agenda-flow.online/health`
 - [ ] `https://agenda-flow.online/api/health`
 - [ ] WhatsApp conectado pela tela de QR Code
-- [ ] Webhook Mercado Pago apontando para `https://agenda-flow.online/api/billing/webhook`
+- [ ] Webhook Mercado Pago apontando para `https://agenda-flow.online/api/billing/webhook?token=SEU_MERCADO_PAGO_WEBHOOK_TOKEN`
+- [ ] Assinatura secreta do webhook Mercado Pago igual a `MERCADO_PAGO_WEBHOOK_SECRET`

@@ -10,7 +10,7 @@ import {
   Clock,
   Zap
 } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiFetch, apiJson } from '@/lib/api-client';
 
 type ConnectionState = 'open' | 'connecting' | 'disconnected' | 'loading' | 'close' | 'refused';
 
@@ -25,12 +25,7 @@ export default function WhatsAppManager() {
 
   const fetchStatus = async () => {
     try {
-      const response = await fetch(`${apiUrl}/whatsapp/status`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-        }
-      });
-      const data = await response.json();
+      const data = await apiJson<{ state?: string }>('/whatsapp/status');
       const state = data.state?.toLowerCase() as ConnectionState;
       setStatus(state || 'disconnected');
       
@@ -38,7 +33,8 @@ export default function WhatsAppManager() {
         setQrCode(null);
         setPairingCode(null);
       }
-    } catch {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao verificar conexão.');
       setStatus('disconnected');
     }
   };
@@ -49,19 +45,14 @@ export default function WhatsAppManager() {
     setPairingCode(null);
     setShowPairingForm(false);
     try {
-      const response = await fetch(`${apiUrl}/whatsapp/qrcode`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-        }
-      });
-      const data = await response.json();
+      const data = await apiJson<{ base64?: string }>('/whatsapp/qrcode');
       if (data.base64) {
         setQrCode(data.base64);
       } else {
         throw new Error('QR Code não disponível.');
       }
-    } catch {
-      setError('Falha ao gerar QR Code.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Falha ao gerar QR Code.');
     } finally {
       setLoading(false);
     }
@@ -77,19 +68,14 @@ export default function WhatsAppManager() {
     setQrCode(null);
     try {
       const cleanNumber = phoneNumber.replace(/\D/g, '');
-      const response = await fetch(`${apiUrl}/whatsapp/qrcode?number=${cleanNumber}`, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-        }
-      });
-      const data = await response.json();
+      const data = await apiJson<{ pairingCode?: string }>(`/whatsapp/qrcode?number=${cleanNumber}`);
       if (data.pairingCode) {
         setPairingCode(data.pairingCode);
       } else {
         throw new Error('Erro ao gerar código.');
       }
-    } catch {
-      setError('Erro de conexão.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro de conexão.');
     } finally {
       setLoading(false);
     }
@@ -99,17 +85,14 @@ export default function WhatsAppManager() {
     if (!confirm('Desconectar aparelho?')) return;
     setLoading(true);
     try {
-      await fetch(`${apiUrl}/whatsapp/logout`, {
+      await apiFetch('/whatsapp/logout', {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
-        }
       });
       setQrCode(null);
       setPairingCode(null);
       await fetchStatus();
-    } catch {
-      setError('Erro ao desconectar.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao desconectar.');
     } finally {
       setLoading(false);
     }

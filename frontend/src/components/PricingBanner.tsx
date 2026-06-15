@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson, apiFetch } from '@/lib/api-client';
 
 export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus?: string }) {
   const [loading, setLoading] = useState(false);
@@ -16,29 +16,10 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        throw new Error('Não autenticado');
-      }
-
-      const res = await fetch(`${apiUrl}/billing/checkout`, {
+      const data = await apiJson<{ url?: string }>('/billing/checkout', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
         body: JSON.stringify({ planType }),
       });
-
-      if (!res.ok) {
-        const payload = await res.json().catch(() => null);
-        const message = Array.isArray(payload?.message)
-          ? payload.message.join(', ')
-          : payload?.message;
-        throw new Error(message || 'Erro ao gerar checkout');
-      }
-
-      const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
       }
@@ -53,25 +34,9 @@ export default function PricingBanner({ currentPlanStatus }: { currentPlanStatus
     try {
       setCanceling(true);
       setError(null);
-      const token = localStorage.getItem('access_token');
-      if (!token) {
-        throw new Error('Não autenticado');
-      }
-
-      const res = await fetch(`${apiUrl}/billing/cancel`, {
+      await apiFetch('/billing/cancel', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
       });
-
-      if (!res.ok) {
-        const payload = await res.json().catch(() => null);
-        const message = Array.isArray(payload?.message)
-          ? payload.message.join(', ')
-          : payload?.message;
-        throw new Error(message || 'Erro ao cancelar assinatura');
-      }
 
       alert('Assinatura cancelada com sucesso.');
       window.location.reload();
