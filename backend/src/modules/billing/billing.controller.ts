@@ -17,6 +17,25 @@ import { PlanType } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { verifyMercadoPagoSignature } from '../../common/security/webhook-signature.util';
 
+interface RequestWithUser {
+  user: {
+    workspaceId: string;
+    email: string;
+  };
+}
+
+interface MercadoPagoWebhookBody {
+  data?: { id?: string | number };
+  action?: string;
+  type?: string;
+}
+
+interface MercadoPagoWebhookQuery {
+  'data.id'?: string;
+  data?: { id?: string };
+  token?: string;
+}
+
 @Controller('billing')
 export class BillingController {
   constructor(
@@ -26,7 +45,10 @@ export class BillingController {
 
   @UseGuards(JwtAuthGuard)
   @Post('checkout')
-  async createCheckout(@Req() req: any, @Body('planType') planType: PlanType) {
+  async createCheckout(
+    @Req() req: RequestWithUser,
+    @Body('planType') planType: PlanType,
+  ) {
     const workspaceId = req.user.workspaceId;
     const checkoutUrl = await this.mpService.createSubscription(
       workspaceId,
@@ -38,7 +60,7 @@ export class BillingController {
 
   @UseGuards(JwtAuthGuard)
   @Get('status')
-  async getStatus(@Req() req: any) {
+  async getStatus(@Req() req: RequestWithUser) {
     const workspaceId = req.user.workspaceId;
     // Precisamos buscar a assinatura usando o Prisma ou o serviço.
     // Vamos chamar uma função no serviço.
@@ -49,7 +71,7 @@ export class BillingController {
   @UseGuards(JwtAuthGuard)
   @Post('cancel')
   @HttpCode(HttpStatus.OK)
-  async cancelSubscription(@Req() req: any) {
+  async cancelSubscription(@Req() req: RequestWithUser) {
     const workspaceId = req.user.workspaceId;
     const result = await this.mpService.cancelSubscription(workspaceId);
     return { success: result, message: 'Assinatura cancelada com sucesso.' };
@@ -58,13 +80,14 @@ export class BillingController {
   @Post('webhook')
   @HttpCode(HttpStatus.OK)
   async handleWebhook(
-    @Body() data: any,
+    @Body() data: MercadoPagoWebhookBody,
     @Headers('x-webhook-token') webhookToken?: string,
     @Headers('x-signature') signature?: string,
     @Headers('x-request-id') requestId?: string,
-    @Query('data.id') queryDataId?: string,
-    @Query('token') queryToken?: string,
+    @Query() query?: MercadoPagoWebhookQuery,
   ) {
+    const queryDataId = query?.['data.id'] || query?.data?.id;
+    const queryToken = query?.token;
     const expectedToken = this.configService.get<string>(
       'MERCADO_PAGO_WEBHOOK_TOKEN',
     );
@@ -80,7 +103,7 @@ export class BillingController {
       'MERCADO_PAGO_WEBHOOK_SECRET',
     );
     const isValidSignature = verifyMercadoPagoSignature({
-      dataId: queryDataId || data?.data?.id,
+      dataId: (queryDataId || data?.data?.id)?.toString(),
       requestId,
       signature,
       secret: signatureSecret,

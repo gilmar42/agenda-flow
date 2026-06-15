@@ -66,25 +66,16 @@ services:
     restart: always
     ports:
       - "3001:3001"
+    env_file:
+      - ./backend/.env
     environment:
+      # Override vars that differ inside Docker network
       - DATABASE_URL=mysql://root:root_pass@evolution_db:3306/agendaflow
       - REDIS_HOST=evolution_redis
       - REDIS_PORT=6379
       - EVOLUTION_API_URL=http://evolution_api:8080
-      - EVOLUTION_API_TOKEN=agendaflow_token
-      - EVOLUTION_WEBHOOK_TOKEN=agendaflow_webhook_token
-      - EVOLUTION_WEBHOOK_SECRET=your_evolution_webhook_hmac_secret
-      - JWT_SECRET=agendaflow_secret_2026
-      - MERCADO_PAGO_ACCESS_TOKEN=${MERCADO_PAGO_ACCESS_TOKEN:-your_mercado_pago_token}
-      - MERCADO_PAGO_PUBLIC_KEY=${MERCADO_PAGO_PUBLIC_KEY:-}
-      - MERCADO_PAGO_WEBHOOK_TOKEN=${MERCADO_PAGO_WEBHOOK_TOKEN:-your_mercado_pago_webhook_token}
-      - MERCADO_PAGO_WEBHOOK_SECRET=${MERCADO_PAGO_WEBHOOK_SECRET:-your_mercado_pago_webhook_hmac_secret}
       - NODE_ENV=production
       - PORT=3001
-      - BACKEND_URL=http://agendaflow_backend:3001/api
-      - APP_URL=http://localhost:3000
-      - WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=true
-      - MERCADO_PAGO_SANDBOX_BYPASS=${MERCADO_PAGO_SANDBOX_BYPASS:-true}
     depends_on:
       - evolution_db
       - evolution_redis

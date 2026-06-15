@@ -301,28 +301,33 @@ export class MercadoPagoService {
       action === 'subscription_preapproval.updated';
 
     if (isPreapprovalEvent && eventData?.id) {
-      const preApproval = new PreApproval(this.client);
-      const subscription = (await preApproval.get({
-        id: eventData.id,
-      })) as MercadoPagoPreApprovalResponse;
-      const status = this.mapMercadoPagoStatus(subscription.status);
+      try {
+        const preApproval = new PreApproval(this.client);
+        const subscription = (await preApproval.get({
+          id: eventData.id,
+        })) as MercadoPagoPreApprovalResponse;
+        const status = this.mapMercadoPagoStatus(subscription.status);
 
-      if (status && subscription.id) {
-        const result = await this.prisma.subscription.updateMany({
-          where: { externalId: subscription.id },
-          data: { status },
-        });
+        if (status && subscription.id) {
+          const result = await this.prisma.subscription.updateMany({
+            where: { externalId: subscription.id },
+            data: { status },
+          });
 
-        if (result.count === 0) {
-          this.logger.warn(
-            `Webhook Mercado Pago recebido para assinatura desconhecida: ${subscription.id}.`,
+          if (result.count === 0) {
+            this.logger.warn(
+              `Webhook Mercado Pago recebido para assinatura desconhecida: ${subscription.id}.`,
+            );
+            return;
+          }
+
+          this.logger.log(
+            `Assinatura ${subscription.id} sincronizada como ${status}.`,
           );
-          return;
         }
-
-        this.logger.log(
-          `Assinatura ${subscription.id} sincronizada como ${status}.`,
-        );
+      } catch (error) {
+        this.logger.error(`Erro ao processar webhook preapproval id ${eventData.id}:`, error);
+        // Não lançar erro para que o Mercado Pago receba 200 OK
       }
     }
   }

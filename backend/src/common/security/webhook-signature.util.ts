@@ -14,7 +14,9 @@ export function verifyHmacSha256Signature(
   const providedHex = headerSignature.slice(SIGNATURE_PREFIX.length).trim();
   if (!/^[a-fA-F0-9]{64}$/.test(providedHex)) return false;
 
-  const expectedHex = createHmac('sha256', secret).update(rawBody).digest('hex');
+  const expectedHex = createHmac('sha256', secret)
+    .update(rawBody)
+    .digest('hex');
   const expected = Buffer.from(expectedHex, 'hex');
   const provided = Buffer.from(providedHex, 'hex');
 
@@ -37,16 +39,15 @@ export function verifyMercadoPagoSignature({
   if (!secret) return true;
   if (!dataId || !requestId || !signature) return false;
 
-  const parts = signature.split(',').reduce<Record<string, string>>(
-    (acc, part) => {
+  const parts = signature
+    .split(',')
+    .reduce<Record<string, string>>((acc, part) => {
       const [key, value] = part.split('=');
       if (key && value) {
         acc[key.trim()] = value.trim();
       }
       return acc;
-    },
-    {},
-  );
+    }, {});
 
   const timestamp = parts.ts;
   const providedHex = parts.v1;
@@ -54,7 +55,7 @@ export function verifyMercadoPagoSignature({
     return false;
   }
 
-  const normalizedDataId = dataId.toLowerCase();
+  const normalizedDataId = String(dataId).toLowerCase();
   const manifest = `id:${normalizedDataId};request-id:${requestId};ts:${timestamp};`;
   const expectedHex = createHmac('sha256', secret)
     .update(manifest)
