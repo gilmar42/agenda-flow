@@ -33,22 +33,11 @@ services:
       retries: 12
 
   evolution_api:
-    image: evoapicloud/evolution-api:latest
+    image: evoapicloud/evolution-api:v2.1.1
     container_name: evolution_api
     restart: always
-    environment:
-      SERVER_TYPE: http
-      SERVER_PORT: 8080
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_TOKEN}
-      AUTHENTICATION_TYPE: apikey
-      DATABASE_ENABLED: "true"
-      DATABASE_PROVIDER: mysql
-      DATABASE_CONNECTION_URI: mysql://root:${DB_ROOT_PASSWORD}@evolution_db:3306/evolution
-      CACHE_REDIS_ENABLED: "true"
-      CACHE_REDIS_URI: redis://evolution_redis:6379
-      CACHE_REDIS_PREFIX_KEY: evolution
-      INSTANCE_AUTO_RECONNECT: "true"
-      TZ: ${TZ:-America/Sao_Paulo}
+    env_file:
+      - .env
     depends_on:
       evolution_db:
         condition: service_healthy
@@ -73,34 +62,8 @@ services:
         DATABASE_URL: mysql://root:${DB_ROOT_PASSWORD}@evolution_db:3306/${DB_NAME}
     container_name: agendaflow_backend
     restart: always
-    environment:
-      DATABASE_URL: mysql://root:${DB_ROOT_PASSWORD}@evolution_db:3306/${DB_NAME}
-      DB_HOST: evolution_db
-      DB_PORT: 3306
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: evolution_redis
-      REDIS_PORT: 6379
-      REDIS_URL: redis://evolution_redis:6379
-      EVOLUTION_API_URL: http://evolution_api:8080
-      EVOLUTION_API_TOKEN: ${EVOLUTION_API_TOKEN}
-      EVOLUTION_WEBHOOK_TOKEN: ${EVOLUTION_WEBHOOK_TOKEN}
-      EVOLUTION_WEBHOOK_SECRET: ${EVOLUTION_WEBHOOK_SECRET}
-      JWT_SECRET: ${JWT_SECRET}
-      NODE_ENV: production
-      PORT: 3001
-      BACKEND_URL: ${PUBLIC_BASE_URL}/api
-      ALLOWED_ORIGINS: ${PUBLIC_BASE_URL}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MERCADO_PAGO_ACCESS_TOKEN: ${MERCADO_PAGO_ACCESS_TOKEN}
-      MERCADO_PAGO_PUBLIC_KEY: ${MERCADO_PAGO_PUBLIC_KEY:-}
-      MERCADO_PAGO_WEBHOOK_TOKEN: ${MERCADO_PAGO_WEBHOOK_TOKEN}
-      MERCADO_PAGO_WEBHOOK_SECRET: ${MERCADO_PAGO_WEBHOOK_SECRET}
-      APP_URL: ${PUBLIC_BASE_URL}
-      WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED: ${WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED}
-      MERCADO_PAGO_SANDBOX_BYPASS: "false"
-      TZ: ${TZ:-America/Sao_Paulo}
+    env_file:
+      - .env
     depends_on:
       evolution_db:
         condition: service_healthy
@@ -126,10 +89,8 @@ services:
         NEXT_BUILD_ID: ${NEXT_BUILD_ID:-}
     container_name: agendaflow_frontend
     restart: always
-    environment:
-      NEXT_PUBLIC_API_URL: /api
-      NODE_ENV: production
-      TZ: ${TZ:-America/Sao_Paulo}
+    env_file:
+      - .env
     depends_on:
       backend:
         condition: service_healthy

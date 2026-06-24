@@ -1,4 +1,4 @@
-version: '3.8'
+version: '3.9'
 
 services:
   # Base de Dados (MySQL)
@@ -32,28 +32,18 @@ services:
 
   # Evolution API (Integração WhatsApp)
   evolution_api:
-    image: evoapicloud/evolution-api:latest
+    image: evoapicloud/evolution-api:v2.1.1
     container_name: evolution_api
     restart: always
     ports:
       - "8080:8080"
-    environment:
-      - SERVER_TYPE=http
-      - SERVER_PORT=8080
-      - AUTHENTICATION_API_KEY=agendaflow_token
-      - AUTHENTICATION_TYPE=apikey
-      - DATABASE_ENABLED=true
-      - DATABASE_PROVIDER=mysql
-      - DATABASE_CONNECTION_URI=mysql://root:root_pass@evolution_db:3306/evolution
-      - CACHE_REDIS_ENABLED=true
-      - CACHE_REDIS_URI=redis://evolution_redis:6379
-      - CACHE_REDIS_PREFIX_KEY=evolution
-      - INSTANCE_AUTO_RECONNECT=true
+    env_file:
+      - .env
     depends_on:
       - evolution_db
       - evolution_redis
     volumes:
-      - ./evolution_instances:/evolution/instances
+      - evolution_instances:/evolution/instances
     networks:
       - agendaflow_net
 
@@ -67,15 +57,7 @@ services:
     ports:
       - "3001:3001"
     env_file:
-      - ./backend/.env
-    environment:
-      # Override vars that differ inside Docker network
-      - DATABASE_URL=mysql://root:root_pass@evolution_db:3306/agendaflow
-      - REDIS_HOST=evolution_redis
-      - REDIS_PORT=6379
-      - EVOLUTION_API_URL=http://evolution_api:8080
-      - NODE_ENV=production
-      - PORT=3001
+      - .env
     depends_on:
       - evolution_db
       - evolution_redis
@@ -92,9 +74,8 @@ services:
     restart: always
     ports:
       - "3000:3000"
-    environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:3001/api
-      - NODE_ENV=production
+    env_file:
+      - .env
     depends_on:
       - backend
     networks:
@@ -103,3 +84,6 @@ services:
 networks:
   agendaflow_net:
     driver: bridge
+
+volumes:
+  evolution_instances:

@@ -57,13 +57,13 @@ docker push seu-registry/agenda-flow-backend:latest
 ### Arquivo .env (NUNCA commitar!)
 ```bash
 # Copiar do exemplo e preencher valores reais
-cp .env.production.example .env.production
+cp .env.production.example .env
 
 # Valores críticos a configurar:
 NODE_ENV=production
 JWT_SECRET=<gerar_com_openssl>
 DATABASE_URL=<seu_mysql>
-REDIS_HOST=redis
+REDIS_HOST=evolution_redis
 ALLOWED_ORIGINS=https://agenda-flow.online
 APP_URL=https://agenda-flow.online
 ```
@@ -80,8 +80,8 @@ openssl rand -base64 32
 ### Verificar permissões
 ```bash
 # .env deve ter permissões restritivas
-chmod 600 .env.production
-chown root:root .env.production  # root only
+chmod 600 .env
+chown root:root .env  # root only
 ```
 
 ---
