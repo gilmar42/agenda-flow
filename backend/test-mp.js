@@ -1,6 +1,12 @@
 const { MercadoPagoConfig, PreApproval } = require('mercadopago');
 
-const client = new MercadoPagoConfig({ accessToken: 'APP_USR-6122225729215076-121220-a5866259f3603394f9ff8b4e0a70a9d2-194511733' });
+const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
+
+if (!accessToken) {
+  throw new Error('Defina MERCADO_PAGO_ACCESS_TOKEN no ambiente antes de executar este script.');
+}
+
+const client = new MercadoPagoConfig({ accessToken });
 const preApproval = new PreApproval(client);
 
 const payload = {

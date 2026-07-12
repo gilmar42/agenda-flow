@@ -50,8 +50,7 @@ describe('BillingController webhook security', () => {
       undefined,
       signature,
       requestId,
-      payload.data.id,
-      'token-123',
+      { 'data.id': payload.data.id, token: 'token-123' },
     );
     expect(mpService.handleWebhook).toHaveBeenCalledTimes(1);
   });
@@ -81,7 +80,7 @@ describe('BillingController webhook security', () => {
         'token-123',
         'invalid-signature',
         'request-123',
-        payload.data.id,
+        { 'data.id': payload.data.id },
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });

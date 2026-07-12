@@ -8,9 +8,25 @@ if [ ! -f "$ENV_FILE" ]; then
   exit 1
 fi
 
+invalid_keys="$(grep -nEv '^[[:space:]]*($|#|export[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*=' "$ENV_FILE" || true)"
+if [ -n "$invalid_keys" ]; then
+  echo "ERRO: $ENV_FILE contem linhas fora do formato CHAVE=valor:"
+  echo "$invalid_keys"
+  exit 1
+fi
+
 set -a
-. "$ENV_FILE"
+case "$ENV_FILE" in
+  */*) . "$ENV_FILE" ;;
+  *) . "./$ENV_FILE" ;;
+esac
 set +a
+
+if [ -z "${NEXT_BUILD_ID:-}" ]; then
+  NEXT_BUILD_ID="$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M%S)"
+  export NEXT_BUILD_ID
+  echo "AVISO: NEXT_BUILD_ID nao definido; usando valor gerado: $NEXT_BUILD_ID"
+fi
 
 fail() {
   echo "ERRO: $1"

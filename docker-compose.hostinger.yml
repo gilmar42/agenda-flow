@@ -71,6 +71,8 @@ services:
         condition: service_healthy
       evolution_api:
         condition: service_started
+    ports:
+      - "127.0.0.1:3001:3001"
     networks:
       - agendaflow_net
     healthcheck:
@@ -94,6 +96,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
     networks:
       - agendaflow_net
     healthcheck:
