@@ -1,5 +1,9 @@
 # Guia de Deploy - AgendaFlow na Hostinger VPS com Docker
 
+> Este projeto deve ser publicado em uma **VPS** usando Docker Compose. Não use a opção de deploy de aplicação por **Nixpacks** do hPanel: ela tenta executar `npm run build` no diretório raiz como se este fosse um único serviço e não inicia a stack obrigatória (MySQL, Redis, Evolution API e Nginx).
+
+O frontend usa Webpack no build de produção para evitar a restrição de criação de processos/portas do Turbopack em alguns builders Docker/Nixpacks. É necessário Node.js 20.9 ou superior.
+
 Este guia usa o arquivo dedicado `docker-compose.hostinger.yml`.
 
 ## 1. Requisitos
