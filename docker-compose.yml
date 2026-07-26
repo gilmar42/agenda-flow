@@ -9,11 +9,11 @@ services:
     ports:
       - "3307:3306"
     environment:
-      - MYSQL_ROOT_PASSWORD=root_pass
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD}
       - MYSQL_ROOT_HOST=%
-      - MYSQL_DATABASE=agendaflow
-      - MYSQL_USER=evolution
-      - MYSQL_PASSWORD=evolution_pass
+      - MYSQL_DATABASE=${DB_NAME}
+      - MYSQL_USER=${DB_USER}
+      - MYSQL_PASSWORD=${DB_PASSWORD}
     volumes:
       - ./evolution_mysqldata:/var/lib/mysql
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -70,6 +70,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_BUILD_ID: ${NEXT_BUILD_ID:-}
     container_name: agendaflow_frontend
     restart: always
     ports:
