@@ -27,6 +27,28 @@ function getErrorMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
+function isHtmlResponse(response: Response) {
+  return response.headers.get('content-type')?.includes('text/html') ?? false;
+}
+
+async function readJsonResponse<T>(response: Response): Promise<T> {
+  const body = await response.text();
+
+  if (!body.trim()) {
+    throw new ApiError('A API retornou uma resposta vazia.', response.status);
+  }
+
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    const message = isHtmlResponse(response)
+      ? 'A API não está acessível. O servidor retornou uma página HTML em vez de JSON.'
+      : 'A API retornou uma resposta inválida.';
+
+    throw new ApiError(message, response.status, body.slice(0, 500));
+  }
+}
+
 function clearSessionAndRedirect() {
   if (typeof window === 'undefined') return;
 
@@ -66,9 +88,11 @@ export async function apiFetch(
   const response = await fetch(url, { ...init, headers });
 
   if (!response.ok) {
-    const payload = await response.json().catch(() => null);
+    const payload = await readJsonResponse(response).catch(() => null);
     const fallback =
-      response.status === 401
+      isHtmlResponse(response)
+        ? 'A API não está acessível. O servidor retornou uma página HTML em vez de JSON.'
+        : response.status === 401
         ? 'Sua sessão expirou. Entre novamente.'
         : response.status === 403
           ? 'Seu plano precisa estar ativo para acessar este recurso.'
@@ -91,5 +115,5 @@ export async function apiJson<T>(
   options: ApiFetchOptions = {},
 ) {
   const response = await apiFetch(path, init, options);
-  return (await response.json()) as T;
+  return readJsonResponse<T>(response);
 }

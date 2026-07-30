@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
 import {
   User, Mail, Lock, Building2, ArrowRight,
   CheckCircle2, Loader2, Eye, EyeOff, Zap
@@ -15,6 +15,11 @@ const benefits = [
   'Integração nativa com WhatsApp',
   'Suporte VIP via chat e e-mail',
 ];
+
+type AuthResponse = {
+  access_token: string;
+  user: unknown;
+};
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -35,12 +40,14 @@ export default function RegisterPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiUrl}/auth/register`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }
+      const data = await apiJson<AuthResponse>(
+        '/auth/register',
+        {
+          method: 'POST',
+          body: JSON.stringify(formData),
+        },
+        { auth: false, redirectOnUnauthorized: false },
       );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Erro ao cadastrar conta.');
       localStorage.setItem('access_token', data.access_token);
       localStorage.setItem('user', JSON.stringify(data.user));
       setStep(1);

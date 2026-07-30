@@ -74,6 +74,11 @@ docker compose -f docker-compose.hostinger.yml exec evolution_db \
   mysql -uroot -p"$DB_ROOT_PASSWORD" "$DB_NAME" -e "SHOW TABLES LIKE 'Appointment';"
 ```
 
+Uma resposta `text/html` em `https://SEU_DOMINIO/api/health` indica que o
+dominio esta encaminhando `/api` ao frontend. Refaça o deploy da stack para
+aplicar o proxy da API e confirme que a resposta possui `content-type:
+application/json`.
+
 ## 6. Produção real
 No `.env`, mantenha `WHATSAPP_ALLOW_SEND_WHEN_DISCONNECTED=false`.
 

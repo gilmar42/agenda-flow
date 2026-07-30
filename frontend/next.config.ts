@@ -1,6 +1,21 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    const internalApiUrl =
+      process.env.INTERNAL_API_URL ||
+      (process.env.NODE_ENV === 'production'
+        ? 'http://backend:3001'
+        : 'http://localhost:3001');
+
+    // Keeps /api working when a platform proxies directly to the Next server.
+    return [
+      {
+        source: '/api/:path*',
+        destination: `${internalApiUrl}/api/:path*`,
+      },
+    ];
+  },
   generateBuildId: async () => {
     return (
       process.env.NEXT_BUILD_ID ||

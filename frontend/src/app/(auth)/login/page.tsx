@@ -4,7 +4,12 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, ArrowRight, Loader2, Eye, EyeOff, Zap } from 'lucide-react';
-import { apiUrl } from '@/lib/api-url';
+import { apiJson } from '@/lib/api-client';
+
+type AuthResponse = {
+  access_token: string;
+  user: unknown;
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,12 +27,14 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(
-        `${apiUrl}/auth/login`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }
+      const data = await apiJson<AuthResponse>(
+        '/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify(formData),
+        },
+        { auth: false, redirectOnUnauthorized: false },
       );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'E-mail ou senha incorretos.');
       localStorage.setItem('access_token', data.access_token);
       localStorage.setItem('user', JSON.stringify(data.user));
       router.push('/dashboard');
