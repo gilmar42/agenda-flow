@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   InternalServerErrorException,
+  BadRequestException,
   Logger,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
@@ -51,12 +52,17 @@ export class AuthService {
   ) {}
 
   async register(data: RegisterDto) {
-    const { name, password, workspaceName } = data;
-    const email = data.email.trim().toLowerCase();
+    const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    const workspaceName =
+      typeof data.workspaceName === 'string' ? data.workspaceName.trim() : '';
+    const password = typeof data.password === 'string' ? data.password : '';
 
-    if (!email || !name.trim() || !workspaceName.trim()) {
-      this.logger.error('Email não fornecido no DTO de registro');
-      throw new ConflictException('Preencha todos os campos obrigatórios.');
+    if (!email || !name || !workspaceName || password.length < 6) {
+      this.logger.warn(
+        `Dados de registro inválidos ou incompletos: email=${Boolean(data.email)}, name=${Boolean(data.name)}, workspaceName=${Boolean(data.workspaceName)}, passwordLength=${password.length}`,
+      );
+      throw new BadRequestException('Preencha todos os campos obrigatórios corretamente.');
     }
 
     // Never log the registration DTO: it contains the user's password.
@@ -68,7 +74,18 @@ export class AuthService {
     });
     if (existingUser) throw new ConflictException('Usuário já existe');
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    let hashedPassword: string;
+    try {
+      hashedPassword = await bcrypt.hash(password, 10);
+    } catch (hashError) {
+      this.logger.error(
+        `Falha ao hashear a senha para registro: email=${email}`,
+        hashError instanceof Error ? hashError.stack ?? hashError.message : JSON.stringify(hashError),
+      );
+      throw new InternalServerErrorException(
+        'Erro ao processar a senha. Tente novamente mais tarde.',
+      );
+    }
 
     // Create Workspace and User in a transaction
     try {
