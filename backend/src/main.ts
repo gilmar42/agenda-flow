@@ -25,14 +25,20 @@ async function bootstrap() {
       ? allowedOrigins
       : process.env.APP_URL
         ? [process.env.APP_URL]
-        : false;
+        : true;
+
+  const corsOrigin = process.env.NODE_ENV === 'production' ? productionOrigins : true;
 
   app.enableCors({
-    origin: process.env.NODE_ENV === 'production' ? productionOrigins : true,
+    origin: corsOrigin,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     allowedHeaders: 'Content-Type, Accept, Authorization, apikey',
   });
+
+  logger.log(`CORS origin policy: ${
+    corsOrigin === true ? 'allow-all' : JSON.stringify(corsOrigin)
+  }`);
 
   app.setGlobalPrefix('api');
 
