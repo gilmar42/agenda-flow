@@ -2,12 +2,14 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
+  InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
+import { Prisma, Role } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { Role } from '@prisma/client';
 
 import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
 
@@ -49,13 +51,16 @@ export class AuthService {
   ) {}
 
   async register(data: RegisterDto) {
-    this.logger.log(`Tentativa de registro: ${JSON.stringify(data)}`);
-    const { name, email, password, workspaceName } = data;
+    const { name, password, workspaceName } = data;
+    const email = data.email.trim().toLowerCase();
 
-    if (!email) {
+    if (!email || !name.trim() || !workspaceName.trim()) {
       this.logger.error('Email não fornecido no DTO de registro');
-      throw new ConflictException('Email é obrigatório');
+      throw new ConflictException('Preencha todos os campos obrigatórios.');
     }
+
+    // Never log the registration DTO: it contains the user's password.
+    this.logger.log(`Tentativa de registro para o e-mail: ${email}`);
 
     // Check if user exists
     const existingUser = await this.prisma.user.findUnique({
@@ -66,39 +71,79 @@ export class AuthService {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create Workspace and User in a transaction
-    return this.prisma.$transaction(async (tx) => {
-      const slug = `${workspaceName.toLowerCase().replace(/ /g, '-')}-${Math.floor(Math.random() * 1000)}`;
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const normalizedName = workspaceName
+          .trim()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        // A UUID suffix avoids the former 1-in-1000 slug collision in production.
+        const slug = `${normalizedName || 'workspace'}-${randomUUID()}`;
 
-      const workspace = await tx.workspace.create({
-        data: {
-          name: workspaceName,
-          slug,
-        },
+        const workspace = await tx.workspace.create({
+          data: {
+            name: workspaceName.trim(),
+            slug,
+          },
+        });
+
+        const user = await tx.user.create({
+          data: {
+            name: name.trim(),
+            email,
+            password: hashedPassword,
+            role: Role.ADMIN,
+            workspaceId: workspace.id,
+          },
+        });
+
+        return {
+          access_token: this.jwtService.sign({
+            sub: user.id,
+            email: user.email,
+            workspaceId: user.workspaceId,
+            role: user.role,
+          }),
+          user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            workspaceId: user.workspaceId,
+            workspaceName: workspace.name,
+            role: user.role,
+          },
+        };
       });
+    } catch (error) {
+      const safeContext = `email=${email}, workspace=${workspaceName}`;
 
-      const user = await tx.user.create({
-        data: {
-          name,
-          email,
-          password: hashedPassword,
-          role: Role.ADMIN,
-          workspaceId: workspace.id,
-        },
-      });
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        this.logger.warn(
+          `Conflito ao registrar usuário (${safeContext}) - código Prisma: ${error.code}`,
+        );
+        throw new ConflictException('Já existe um usuário cadastrado com este e-mail.');
+      }
 
-      return {
-        access_token: this.jwtService.sign({
-          sub: user.id,
-          email: user.email,
-          workspaceId: user.workspaceId,
-          role: user.role,
-        }),
-        user: {
-          ...user,
-          workspaceName: workspace.name,
-        },
-      };
-    });
+      const errorDetails =
+        error instanceof Error
+          ? error.stack ?? error.message
+          : JSON.stringify(error, Object.getOwnPropertyNames(error));
+
+      this.logger.error(
+        `Erro ao registrar usuário (${safeContext})`,
+        errorDetails,
+      );
+
+      throw new InternalServerErrorException(
+        'Ocorreu um erro interno ao processar seu cadastro. Tente novamente mais tarde.',
+      );
+    }
   }
 
   async login(email: string, password: string) {
