@@ -164,31 +164,48 @@ export class AuthService {
   }
 
   async login(email: string, password: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      include: { workspace: true },
-    });
-    if (!user) throw new UnauthorizedException('Credenciais inválidas');
+    const normalizedEmail =
+      typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) throw new UnauthorizedException('Credenciais inválidas');
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { email: normalizedEmail },
+        include: { workspace: true },
+      });
+      if (!user) throw new UnauthorizedException('Credenciais inválidas');
 
-    return {
-      access_token: this.jwtService.sign({
-        sub: user.id,
-        email: user.email,
-        workspaceId: user.workspaceId,
-        role: user.role,
-      }),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        workspaceId: user.workspaceId,
-        workspaceName: user.workspace.name,
-        role: user.role,
-      },
-    };
+      const isMatch = await bcrypt.compare(password, user.password);
+      if (!isMatch) throw new UnauthorizedException('Credenciais inválidas');
+
+      return {
+        access_token: this.jwtService.sign({
+          sub: user.id,
+          email: user.email,
+          workspaceId: user.workspaceId,
+          role: user.role,
+        }),
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          workspaceId: user.workspaceId,
+          workspaceName: user.workspace.name,
+          role: user.role,
+        },
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) throw error;
+
+      this.logger.error(
+        `Erro ao realizar login: email=${normalizedEmail || '[vazio]'}`,
+        error instanceof Error
+          ? (error.stack ?? error.message)
+          : JSON.stringify(error),
+      );
+      throw new InternalServerErrorException(
+        'Não foi possível realizar o login. Tente novamente mais tarde.',
+      );
+    }
   }
 
   private generateToken(user: Record<string, unknown>) {
