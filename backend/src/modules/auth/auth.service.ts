@@ -68,10 +68,22 @@ export class AuthService {
     // Never log the registration DTO: it contains the user's password.
     this.logger.log(`Tentativa de registro para o e-mail: ${email}`);
 
-    // Check if user exists
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    let existingUser;
+    try {
+      existingUser = await this.prisma.user.findUnique({
+        where: { email },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Falha ao consultar usuário para registro: email=${email}`,
+        error instanceof Error
+          ? (error.stack ?? error.message)
+          : JSON.stringify(error),
+      );
+      throw new InternalServerErrorException(
+        'Não foi possível acessar o banco de dados. Tente novamente mais tarde.',
+      );
+    }
     if (existingUser) throw new ConflictException('Usuário já existe');
 
     let hashedPassword: string;
