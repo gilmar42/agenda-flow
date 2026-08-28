@@ -1,45 +1,29 @@
-# Script de Inicializacao Robusta (SEM DOCKER) - Agenda Flow SaaS
+# Script de Inicializacao Docker - Agenda Flow SaaS
 
-Write-Host "--- Verificando Pre-requisitos Locais ---" -ForegroundColor Cyan
+Write-Host "--- Verificando Pre-Requisitos Docker ---" -ForegroundColor Cyan
 
-# 0. Limpar Portas (3000 e 3001)
-Write-Host "Limpando processos antigos nas portas 3000 e 3001..." -ForegroundColor Gray
-try {
-    Get-NetTCPConnection -LocalPort 3000, 3001 -ErrorAction SilentlyContinue | ForEach-Object {
-        Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
-    }
-} catch { }
-
-# 1. Preparar Banco de Dados (MODO RECUPERACAO)
-try {
-    Write-Host "1. Regenerando Cliente Prisma e Banco de Dados Local..." -ForegroundColor Cyan
-    Set-Location backend
-    
-    # Limpar qualquer cache do Prisma que possa estar corrompido
-    if (Test-Path "node_modules\.prisma") { Remove-Item -Recurse -Force "node_modules\.prisma" }
-    
-    Write-Host "   -> Gerando Cliente Prisma..." -ForegroundColor Gray
-    npx prisma generate --schema prisma/schema.prisma
-    
-    Write-Host "   -> Sincronizando Schema com MySQL Local..." -ForegroundColor Gray
-    npx prisma db push --accept-data-loss --schema prisma/schema.prisma
-    
-    Write-Host "   -> Populando Dados (Seed)..." -ForegroundColor Gray
-    npx ts-node prisma/seed.ts
-    
-    Set-Location ..
-} catch {
-    Write-Host "AVISO NO BANCO: $_" -ForegroundColor Yellow
-    Write-Host "Certifique-se de que o MySQL local (porta 3306) está rodando." -ForegroundColor Red
-    Set-Location ..
+# 0. Confirmar Docker e configuracao
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    Write-Host "ERRO: Docker nao foi encontrado no PATH." -ForegroundColor Red
+    exit 1
 }
 
-# 2. Disparar Servidores
-Write-Host "2. Disparando Servidores (aguardando sinal de vida)..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location backend; npm run start:dev"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location frontend; npm run dev"
+if (-not (Test-Path ".env")) {
+    Write-Host "ERRO: arquivo .env nao encontrado na raiz do projeto." -ForegroundColor Red
+    exit 1
+}
 
-# 3. Aguardar Sinal de Vida (Health Check estendido)
+# 1. Iniciar a infraestrutura e as aplicacoes no Docker
+try {
+    Write-Host "1. Construindo e iniciando os containers..." -ForegroundColor Cyan
+    docker compose -f docker-compose.yml up -d --build
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao iniciar o Docker Compose." }
+} catch {
+    Write-Host "ERRO NO DOCKER: $_" -ForegroundColor Red
+    exit 1
+}
+
+# 2. Aguardar sinal de vida do backend
 $maxRetries = 30
 $checkCount = 0
 $backendReady = $false
@@ -60,10 +44,11 @@ while ($checkCount -lt $maxRetries -and -not $backendReady) {
 }
 
 if (-not $backendReady) {
-    Write-Host "`nAVISO: O servidor esta demorando mais que o normal, abrindo navegador assim mesmo..." -ForegroundColor Yellow
+    Write-Host "`nAVISO: O backend esta demorando mais que o normal, abrindo navegador assim mesmo..." -ForegroundColor Yellow
 }
 
-# 4. Abrir App
+# 3. Abrir aplicacao
 Start-Process "http://localhost:3000"
 
-Write-Host "--- AGENDA FLOW MONITORADO (VERSÃO LOCAL) ---" -ForegroundColor Cyan
+Write-Host "--- AGENDA FLOW ONLINE VIA DOCKER ---" -ForegroundColor Cyan
+docker compose -f docker-compose.yml ps
