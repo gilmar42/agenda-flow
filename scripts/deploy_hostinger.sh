@@ -27,7 +27,7 @@ fi
 mkdir -p certbot/conf certbot/www
 
 docker compose -f "$COMPOSE_FILE" --env-file .env pull
-docker compose -f "$COMPOSE_FILE" --env-file .env up -d --build
+docker compose -f "$COMPOSE_FILE" --env-file .env up -d --build --wait --wait-timeout 180
 
 echo "Deploy iniciado."
 echo "Status:"

@@ -42,7 +42,7 @@ services:
       evolution_db:
         condition: service_healthy
       evolution_redis:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - evolution_instances:/evolution/instances
     networks:
@@ -70,7 +70,7 @@ services:
       evolution_redis:
         condition: service_healthy
       evolution_api:
-        condition: service_started
+        condition: service_healthy
     ports:
       - "127.0.0.1:3001:3001"
     networks:

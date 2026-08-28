@@ -27,6 +27,11 @@ services:
     restart: always
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   # Evolution API (Integração WhatsApp)
   evolution_api:
@@ -39,11 +44,17 @@ services:
       evolution_db:
         condition: service_healthy
       evolution_redis:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - evolution_instances:/evolution/instances
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   # Backend (NestJS)
   backend:
@@ -60,13 +71,19 @@ services:
       evolution_db:
         condition: service_healthy
       evolution_redis:
-        condition: service_started
+        condition: service_healthy
       evolution_api:
-        condition: service_started
+        condition: service_healthy
     networks:
       - agendaflow_net
     ports:
       - "3001:3001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   # Frontend (Next.js)
   frontend:
@@ -83,9 +100,16 @@ services:
     environment:
       INTERNAL_API_URL: http://backend:3001
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000 >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
 
   certbot:
     image: certbot/certbot:latest
@@ -109,10 +133,17 @@ services:
       - ./certbot/conf:/etc/letsencrypt
       - ./certbot/www:/var/www/certbot
     depends_on:
-      - frontend
-      - backend
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
     networks:
       - agendaflow_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
 
 networks:
   agendaflow_net:
