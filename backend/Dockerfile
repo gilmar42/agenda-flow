@@ -30,4 +30,4 @@ COPY --from=build /app/prisma ./prisma
 
 EXPOSE 3001
 
-CMD ["sh", "-c", "until ./node_modules/.bin/prisma migrate deploy; do echo 'Aguardando MySQL para aplicar migrations...'; sleep 5; done; node dist/src/main"]
+CMD ["sh", "-c", "until ./node_modules/.bin/prisma db push --skip-generate; do echo 'Aguardando MySQL para sincronizar o schema...'; sleep 5; done; node dist/src/main"]

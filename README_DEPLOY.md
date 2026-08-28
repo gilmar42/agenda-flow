@@ -36,7 +36,7 @@ chmod +x scripts/check_production_env.sh scripts/deploy_hostinger.sh scripts/ena
 ./scripts/deploy_hostinger.sh
 ```
 
-O backend executa `prisma migrate deploy` ao iniciar. Isso cria a tabela `Appointment` e as demais tabelas do Prisma quando o banco ainda não foi migrado.
+O backend sincroniza o schema com `prisma db push` ao iniciar. O banco é compartilhado com a Evolution API, que mantém suas próprias migrations; executar `prisma migrate deploy` nesse banco tentaria reaplicar tabelas da Evolution e poderia derrubar o backend.
 
 O frontend usa `/api` em produção, então as chamadas saem pela mesma origem do site e passam pelo Nginx. Isso evita CORS e mixed content quando o site está em HTTPS.
 
