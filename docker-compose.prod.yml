@@ -93,6 +93,7 @@ services:
       args:
         NEXT_PUBLIC_API_URL: /api
         NEXT_BUILD_ID: ${NEXT_BUILD_ID:-}
+        INTERNAL_API_URL: http://backend:3001
     container_name: agendaflow_frontend
     restart: always
     env_file:

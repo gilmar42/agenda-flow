@@ -40,6 +40,12 @@ O backend sincroniza o schema com `prisma db push` ao iniciar. O banco é compar
 
 O frontend usa `/api` em produção, então as chamadas saem pela mesma origem do site e passam pelo Nginx. Isso evita CORS e mixed content quando o site está em HTTPS.
 
+O proxy interno do Next (`INTERNAL_API_URL=http://backend:3001`) também é
+passado como argumento de *build* pelo Docker Compose. Ele não deve ser
+removido nem configurado como `localhost`: os rewrites do Next são definidos
+durante a compilação e `localhost` apontaria para o container do frontend,
+causando erro 500 em `/api/auth/register`, login e health check.
+
 ## 4. Ativar HTTPS
 Com o DNS do domínio já apontado para a VPS e a porta 80 acessível:
 
